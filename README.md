@@ -605,6 +605,12 @@ cargo run -- run examples/ticket_batches.bean 'redeem(collect(both(one(fresh(7))
 
 Replace `collect(right)` with `collect(left)`. Bean rejects the second use of the left ticket. A parallel fold also cannot send the same single-use input to two children. In a `bend` block, list single-use inputs in the state so each `fork` passes them explicitly.
 
+## Change one item and keep the original
+
+Import [array.bean](lib/array.bean) in a program to use small, immutable arrays. Try `bean run examples/array_prices.bean 'change_one_price(1, 0)'` to see the updated price of 17. Row 0 still costs 7.
+
+`array_fill(3, 5)` makes three cells. `array_at_depth(2, 5)` makes four. Indexes start at zero. Reads outside the array return the fill value. Invalid writes and swaps leave the array unchanged. Mapping also transforms the fallback value. Cells form a linked list, so indexing can visit every cell.
+
 ## Limit the size of an inbox
 
 Run `cargo run -- check tests/targets/inbox.bean`. The [inbox](tests/targets/inbox.bean) has seven reachable states and twelve enabled transitions.
@@ -707,6 +713,14 @@ cargo run -- check examples/choices.bean --coverage --check-deadlock
 Simulation chooses a starting state and one enabled branch at each step. The defaults are seed 0, depth 100 and one trace. Each trace uses the next seed. To replay a failure, use its printed seed with the same model, Bean build, parameters and depth, and set `--traces 1`. Repeat `--check-deadlock` if you used it.
 
 A sample can expose a safety violation. It cannot certify safety or progress. Use `check` for exhaustive exploration and temporal claims. Simulation counts visits to each branch. Exhaustive coverage counts explicit edges from reachable states. The bracketed number distinguishes branches with the same name. `--check-deadlock` adds a check for any state with no enabled action, even when the model allows a terminal state.
+
+## Check what happens when two people work at once
+
+Run `bean check examples/checkout_process.bean`. Bean explores 9 states and 13 transitions. In the [cashier's process](examples/checkout_process.bean), change the assertion to `assert waiting is 1`. Bean shows how the customer can leave after paying, before the cashier checks.
+
+Each `step` runs as one action. All assignments and assertions read the state at the start of the step. An `await` condition must hold for the step to run. Use `go to email or print` to check both choices, `skip` to advance or `finish` to stop. Without a jump, the last step finishes the process. Use `cashier at email` or `cashier finished` in claims.
+
+The [counter](examples/atomic_counter.bean) and [channel](examples/closing_channel.bean) model concurrent operations. The [tests](tests/processes.rs) compare outcomes with Rust atomics and a bounded channel.
 
 ## Check progress over time
 
@@ -1352,6 +1366,10 @@ cargo run -- verdict examples/proof_search.bean --search-budget 10000
 
 The first command reports `inconclusive` and exits with an error. The second verifies all three laws. Bean starts with short proofs and doubles the depth when a branch needs more steps. Each pass shares the same budget and deadline. This lets Bean try a later rule even when the first rule can run forever.
 
+### Check every input combination
+
+Run `bean emit bean examples/gates.bean`. The [alarm law](examples/gates.bean) uses `check every combination of front, back`. Each signal is low or high. The saved proof has four cases that Bean can replay. Only use finite enums without fields. Each combination takes one search attempt. A single step accepts at most 32 inputs.
+
 ### Check the rest of a theory when search stops
 
 ```sh
@@ -1372,7 +1390,9 @@ Use the process exit code in CI. These codes apply to `verdict --all` on a `theo
 
 Failed text reports go to standard error. Only code 0 passes the check. The default `verdict` still stops at the first failure. Export requires every proof to pass.
 
-For editors, run `cargo run -- verdict --all --json examples/tactic_choices.bean`. Codes 0, 2 and 3 write one JSON object to standard output. Each law includes its name, status, file, original declaration line, failure reason or `null`, and an optional trace populated by `--show-proof`. Code 1 reports an error on standard error. A broken import names its importer and line. Follow the file chain to find an import cycle or fix a stale path.
+For live checks, start `bean editor examples/gates.bean`. After each save, send a larger positive integer on its own line, starting at 1. Bean rereads the theory and imports offline. It returns one JSON line with the revision and either a report or an error. It can skip superseded revisions. Only display replies for the latest edit.
+
+For a single report, run `cargo run -- verdict --all --json examples/tactic_choices.bean`. Codes 0, 2 and 3 write one JSON object to standard output. Each law includes its name, status, file, original declaration line, failure reason or `null`, and an optional trace populated by `--show-proof`. Code 1 reports an error on standard error. A broken import names its importer and line. Follow the file chain to find an import cycle or fix a stale path.
 
 Use `cargo run -- format examples/tactic_choices.bean` to preview a small whitespace change. Bean removes trailing spaces and tabs, uses LF line endings and terminates the last line. It preserves comments, indentation on nonblank lines and line numbers. The source stays untouched. Add `--check` to fail when the file needs formatting. Formatting does not verify claims.
 
@@ -2223,7 +2243,11 @@ The first command prints `4 6 8`. The second prints `24`. A reduction combines a
 
 Bean checks the calls on the CPU and rejects signed 32-bit overflow in intermediate results, including conditions. It then dispatches the shader and compares results before printing them. The device name appears on stderr. OpenCL looks for a GPU first, then tries the default device, which may be a CPU. `llvmpipe` means Mesa ran the shader in software. This comparison checks the supplied inputs only. EGL accepts up to 4,194,240 values. OpenCL limits depend on device memory and the 32-bit input count.
 
-For another platform or a WebGPU application, run `bean emit wgsl examples/batch.bean`. This writes shader source without opening a graphics device. Running that source outside Bean skips the CPU checks.
+Use `bean emit wgsl examples/batch.bean`, `bean emit metal examples/batch.bean` or `bean emit cuda examples/batch.bean` to write shader source without opening a graphics device. External callers must check input conditions and keep intermediate results in the signed 32-bit range.
+
+Metal and CUDA kernels take a signed integer input buffer, a separate output buffer and an unsigned 32-bit element count, in that order. A map writes one output per input. A reduction combines adjacent pairs and carries the last item forward for an odd count. Repeat with the smaller buffer until one item remains. See the [Metal driver](tests/reference/metal.swift).
+
+Run `bash tests/metal.sh` on macOS with Swift and a Metal device. For CUDA, run `cargo build --locked` and `python3 tests/reference/cuda.py` with NVIDIA NVRTC 12 available. Set `NVRTC_LIBRARY` to the library path if needed. This compiles five kernels to PTX without executing them.
 
 ## What the checks cover
 

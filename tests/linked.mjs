@@ -15,7 +15,7 @@ const stages = [...read(suite).matchAll(/^run_comparison (?:node|bash) (\S+)/gm)
 const standalone = [
   "tests/checkout.sh", "tests/native.sh", "tests/native-arm64.sh",
   "tests/solvers.sh", "tests/node.sh", "tests/python.sh", "tests/wasm.sh",
-  "tests/webgpu.sh", "tests/reference/compare_gpu.sh", "tests/reference/compare_bend.sh",
+  "tests/webgpu.sh", "tests/metal.sh", "tests/reference/compare_gpu.sh", "tests/reference/compare_bend.sh",
 ];
 const pointers = new Set([...requirements.values()].flatMap(r => r.pointers));
 const examples = [...pointers].filter(p => /^examples\/[\w/]+\.bean$/.test(p)).sort();
@@ -32,6 +32,7 @@ for (const path of pointers) {
 
 function inspect(path, exit, out, err) {
   if (exit !== 0) {
+    if (path === "tests/metal.sh" && exit === 2 && err.trim() === "Metal execution requires macOS.") return "blocked";
     if (path === "tests/native-arm64.sh" && /Native ARM64 verification requires/.test(err)) return "blocked";
     return "failed";
   }
@@ -40,6 +41,7 @@ function inspect(path, exit, out, err) {
     assert.deepEqual(done, stages, "Missing, duplicate or reordered comparison");
   }
   if (path.endsWith(".bean")) assert.match(out, /^(Verified |Proved |ALL PROOFS CHECK)/m);
+  if (path === "tests/metal.sh" && !/^Metal: .+/m.test(out)) return "unknown adapter";
   if (path.endsWith("gpu.sh")) {
     if (/llvmpipe|lavapipe|swiftshader|fallback|software/i.test(err)) return "software";
     const adapter = path.endsWith("compare_gpu.sh") ? /^WebGPU: .+ \(native\)$/m : /^Open(GL ES|CL): .+/m;
@@ -119,6 +121,9 @@ if (mode === "test") {
   assert.equal(inspect("tests/webgpu.sh", 0, "", ""), "unknown adapter");
   assert.equal(inspect("tests/native-arm64.sh", 1, "", "Native ARM64 verification requires Linux aarch64"), "blocked");
   assert.equal(inspect("tests/native.sh", 1, "", ""), "failed");
+  assert.equal(inspect("tests/metal.sh", 2, "", "Metal execution requires macOS.\n"), "blocked");
+  assert.equal(inspect("tests/metal.sh", 2, "", "Shader error"), "failed");
+  assert.equal(inspect("tests/metal.sh", 0, "", ""), "unknown adapter");
 } else {
   assert(root && (mode === "run" || (mode === "check" && argument)),
     "Use run <Rust evidence directory> or check <Rust evidence directory> <command directory>");
