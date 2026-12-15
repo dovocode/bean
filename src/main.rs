@@ -11,6 +11,7 @@ mod model;
 mod parser;
 mod plugin_library;
 mod prove;
+mod text;
 #[cfg(feature = "wasm")]
 mod wasm;
 

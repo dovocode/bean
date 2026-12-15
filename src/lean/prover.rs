@@ -853,9 +853,9 @@ fn discharge_goal_with_log(
         None
     };
     if let Some(cond_id) = condition {
-        // Testing one operand of a compound guard does not descend into
-        // another if. Charge only the final decision to the branch depth.
-        if guard == Some(cond_id) {
+        // After the structural depth limit, a scalar comparison can
+        // still use the shared comparison budget. Never unroll more data.
+        if guard == Some(cond_id) && (split_depth > 0 || eg.guard_comparison(cond_id).is_none()) {
             split_depth = split_depth.checked_sub(1)?;
         } else {
             *comparisons = comparisons.checked_sub(1)?;

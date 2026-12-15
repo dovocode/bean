@@ -245,7 +245,17 @@ impl Backend {
         proof: &ProofTerm,
     ) -> Result<String, String> {
         match proof {
-            ProofTerm::Direct(branch) => self.facts(program, branch, &[], "  "),
+            ProofTerm::Direct(branch) => {
+                let mut steps = self.facts(program, branch, &[], "  ")?;
+                for (i, expr) in common_splits(branch).iter().enumerate() {
+                    let value = self.term(program, expr)?;
+                    match self {
+                        Self::Lean => writeln!(steps, "  all_goals cases split{i} : {value}"),
+                        Self::Rocq => writeln!(steps, "  all: destruct {value} eqn:split{i}."),
+                    }.unwrap();
+                }
+                Ok(steps)
+            }
             _ => Ok(String::new()),
         }
     }

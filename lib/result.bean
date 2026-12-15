@@ -1,0 +1,268 @@
+program Result Helpers
+  import "pair.bean"
+  import "maybe.bean"
+  import "either.bean"
+
+  enum Result<A, E>
+    ok(value: A)
+    err(error: E)
+
+  function result_pure<A, E>
+    takes value: A
+    returns Result<A, E>
+    ok(value)
+
+  function result_fail<A, E>
+    takes error: E
+    returns Result<A, E>
+    err(error)
+
+  function result_is_ok<A, E>
+    takes outcome: Result<A, E>
+    returns Bool
+    match outcome
+      ok(_) => true
+      err(_) => false
+
+  function result_is_err<A, E>
+    takes outcome: Result<A, E>
+    returns Bool
+    match outcome
+      ok(_) => false
+      err(_) => true
+
+  function result_unwrap_or<A, E>
+    takes fallback: A
+    takes outcome: Result<A, E>
+    returns A
+    match outcome
+      ok(value) => value
+      err(_) => fallback
+
+  function result_unwrap_or_else<A, E>
+    takes recover: fn(E) -> A
+    takes outcome: Result<A, E>
+    returns A
+    match outcome
+      ok(value) => value
+      err(error) => recover(error)
+
+  function result_map<A, B, E>
+    takes transform: fn(A) -> B
+    takes outcome: Result<A, E>
+    returns Result<B, E>
+    match outcome
+      ok(value) => ok(transform(value))
+      err(error) => err(error)
+
+  function result_map_err<A, E, F>
+    takes transform: fn(E) -> F
+    takes outcome: Result<A, E>
+    returns Result<A, F>
+    match outcome
+      ok(value) => ok(value)
+      err(error) => err(transform(error))
+
+  function result_bimap<A, B, E, F>
+    takes on_ok: fn(A) -> B
+    takes on_err: fn(E) -> F
+    takes outcome: Result<A, E>
+    returns Result<B, F>
+    match outcome
+      ok(value) => ok(on_ok(value))
+      err(error) => err(on_err(error))
+
+  function result_bind<A, B, E>
+    takes next: fn(A) -> Result<B, E>
+    takes outcome: Result<A, E>
+    returns Result<B, E>
+    match outcome
+      ok(value) => next(value)
+      err(error) => err(error)
+
+  function result_then<A, E>
+    takes next: fn(A) -> Result<A, E>
+    takes outcome: Result<A, E>
+    returns Result<A, E>
+    result_bind(next, outcome)
+
+  function result_flatten<A, E>
+    takes nested: Result<Result<A, E>, E>
+    returns Result<A, E>
+    match nested
+      ok(inner) => inner
+      err(error) => err(error)
+
+  function result_or<A, E>
+    takes fallback: Result<A, E>
+    takes outcome: Result<A, E>
+    returns Result<A, E>
+    match outcome
+      ok(value) => ok(value)
+      err(_) => fallback
+
+  function result_or_else<A, E, F>
+    takes handle: fn(E) -> Result<A, F>
+    takes outcome: Result<A, E>
+    returns Result<A, F>
+    match outcome
+      ok(value) => ok(value)
+      err(error) => handle(error)
+
+  function result_recover<A, E>
+    takes handle: fn(E) -> Result<A, E>
+    takes outcome: Result<A, E>
+    returns Result<A, E>
+    result_or_else(handle, outcome)
+
+  function result_ensure<A, E>
+    takes check: fn(A) -> Bool
+    takes error: E
+    takes outcome: Result<A, E>
+    returns Result<A, E>
+    match outcome
+      ok(value) => if check(value) then ok(value) else err(error)
+      err(existing) => err(existing)
+
+  function result_zip<A, B, E>
+    takes second: Result<B, E>
+    takes first: Result<A, E>
+    returns Result<Pair<A, B>, E>
+    match first
+      ok(first_value) => match second
+        ok(second_value) => ok(pair_of(first_value, second_value))
+        err(error) => err(error)
+      err(error) => err(error)
+
+  function result_map2<A, B, C, E>
+    takes combine: fn(A, B) -> C
+    takes second: Result<B, E>
+    takes first: Result<A, E>
+    returns Result<C, E>
+    match first
+      ok(first_value) => match second
+        ok(second_value) => ok(combine(first_value, second_value))
+        err(error) => err(error)
+      err(error) => err(error)
+
+  function result_match<A, E, Out>
+    takes on_ok: fn(A) -> Out
+    takes on_err: fn(E) -> Out
+    takes outcome: Result<A, E>
+    returns Out
+    match outcome
+      ok(value) => on_ok(value)
+      err(error) => on_err(error)
+
+  function result_from_maybe<A, E>
+    takes missing_error: E
+    takes item: Maybe<A>
+    returns Result<A, E>
+    match item
+      some(value) => ok(value)
+      none => err(missing_error)
+
+  function result_to_maybe<A, E>
+    takes outcome: Result<A, E>
+    returns Maybe<A>
+    match outcome
+      ok(value) => some(value)
+      err(_) => none
+
+  function result_to_either<A, E>
+    takes outcome: Result<A, E>
+    returns Either<E, A>
+    match outcome
+      ok(value) => right(value)
+      err(error) => left(error)
+
+  function either_to_result<E, A>
+    takes item: Either<E, A>
+    returns Result<A, E>
+    match item
+      left(error) => err(error)
+      right(value) => ok(value)
+
+  law result_map_identity<A, E>
+    for any outcome: Result<A, E>
+    then result_map(value => value, outcome) is outcome
+
+  law result_map_composition<A, B, C, E>
+    for any first: fn(A) -> B
+    for any second: fn(B) -> C
+    for any outcome: Result<A, E>
+    then result_map(second, result_map(first, outcome)) is result_map(value => second(first(value)), outcome)
+
+  law result_map_err_identity<A, E>
+    for any outcome: Result<A, E>
+    then result_map_err(error => error, outcome) is outcome
+
+  law result_bind_left_identity<A, B, E>
+    for any value: A
+    for any next: fn(A) -> Result<B, E>
+    then result_bind(next, ok(value)) is next(value)
+
+  law result_then_right_identity<A, E>
+    for any outcome: Result<A, E>
+    then outcome |> result_then(value => ok(value)) is outcome
+
+  law result_bind_equals_flatten_map<A, B, E>
+    for any next: fn(A) -> Result<B, E>
+    for any outcome: Result<A, E>
+    then result_bind(next, outcome) is result_flatten(result_map(next, outcome))
+
+  law result_bind_associative<A, B, C, E>
+    for any first: fn(A) -> Result<B, E>
+    for any second: fn(B) -> Result<C, E>
+    for any outcome: Result<A, E>
+    then result_bind(second, result_bind(first, outcome)) is result_flatten(result_map(value => result_bind(second, first(value)), outcome))
+
+  law result_then_associative<A, E>
+    for any first: fn(A) -> Result<A, E>
+    for any second: fn(A) -> Result<A, E>
+    for any outcome: Result<A, E>
+    then outcome |> result_then(first) |> result_then(second) is outcome |> result_then(value => first(value) |> result_then(second))
+
+  law result_map_short_circuits_err<A, B, E>
+    for any transform: fn(A) -> B
+    for any error: E
+    then result_map(transform, err(error)) is err(error)
+
+  law result_bind_short_circuits_err<A, B, E>
+    for any next: fn(A) -> Result<B, E>
+    for any error: E
+    then result_bind(next, err(error)) is err(error)
+
+  law result_ensure_keeps_existing_err<A, E>
+    for any check: fn(A) -> Bool
+    for any new_error: E
+    for any existing_error: E
+    then result_ensure(check, new_error, err(existing_error)) is err(existing_error)
+
+  law result_or_else_keeps_ok<A, E, F>
+    for any value: A
+    for any handle: fn(E) -> Result<A, F>
+    then result_or_else(handle, ok(value)) is ok(value)
+
+  law result_or_else_handles_err<A, E, F>
+    for any error: E
+    for any handle: fn(E) -> Result<A, F>
+    then result_or_else(handle, err(error)) is handle(error)
+
+  law result_zip_first_error_wins<A, B, E>
+    for any first_error: E
+    for any second: Result<B, E>
+    then result_zip(second, err(first_error)) is err(first_error)
+
+  law result_either_round_trip<A, E>
+    for any outcome: Result<A, E>
+    then either_to_result(result_to_either(outcome)) is outcome
+
+  law either_result_round_trip<E, A>
+    for any item: Either<E, A>
+    then result_to_either(either_to_result(item)) is item
+
+  law result_maybe_round_trip<A, E>
+    for any item: Maybe<A>
+    for any missing_error: E
+    then result_to_maybe(result_from_maybe(missing_error, item)) is item

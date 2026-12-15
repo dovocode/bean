@@ -1,0 +1,194 @@
+program Maybe Helpers
+  import "pair.bean"
+
+  enum Maybe<T>
+    some(value: T)
+    none
+
+  function maybe_pure<T>
+    takes value: T
+    returns Maybe<T>
+    some(value)
+
+  function maybe_is_some<T>
+    takes item: Maybe<T>
+    returns Bool
+    match item
+      some(_) => true
+      none => false
+
+  function maybe_is_none<T>
+    takes item: Maybe<T>
+    returns Bool
+    match item
+      some(_) => false
+      none => true
+
+  function maybe_unwrap_or<T>
+    takes fallback: T
+    takes item: Maybe<T>
+    returns T
+    match item
+      some(value) => value
+      none => fallback
+
+  function maybe_unwrap_or_else<T>
+    takes fallback: fn(Bool) -> T
+    takes item: Maybe<T>
+    returns T
+    match item
+      some(value) => value
+      none => fallback(false)
+
+  function maybe_map<A, B>
+    takes transform: fn(A) -> B
+    takes item: Maybe<A>
+    returns Maybe<B>
+    match item
+      some(value) => some(transform(value))
+      none => none
+
+  function maybe_bind<A, B>
+    takes next: fn(A) -> Maybe<B>
+    takes item: Maybe<A>
+    returns Maybe<B>
+    match item
+      some(value) => next(value)
+      none => none
+
+  function maybe_then<A>
+    takes next: fn(A) -> Maybe<A>
+    takes item: Maybe<A>
+    returns Maybe<A>
+    maybe_bind(next, item)
+
+  function maybe_flatten<T>
+    takes nested: Maybe<Maybe<T>>
+    returns Maybe<T>
+    match nested
+      some(inner) => inner
+      none => none
+
+  function maybe_filter<T>
+    takes keep: fn(T) -> Bool
+    takes item: Maybe<T>
+    returns Maybe<T>
+    match item
+      some(value) => if keep(value) then some(value) else none
+      none => none
+
+  function maybe_or<T>
+    takes fallback: Maybe<T>
+    takes item: Maybe<T>
+    returns Maybe<T>
+    match item
+      some(value) => some(value)
+      none => fallback
+
+  function maybe_or_else<T>
+    takes recover: fn(Bool) -> Maybe<T>
+    takes item: Maybe<T>
+    returns Maybe<T>
+    match item
+      some(value) => some(value)
+      none => recover(false)
+
+  function maybe_zip<A, B>
+    takes second: Maybe<B>
+    takes first: Maybe<A>
+    returns Maybe<Pair<A, B>>
+    match first
+      some(first_value) => match second
+        some(second_value) => some(pair_of(first_value, second_value))
+        none => none
+      none => none
+
+  function maybe_map2<A, B, C>
+    takes combine: fn(A, B) -> C
+    takes second: Maybe<B>
+    takes first: Maybe<A>
+    returns Maybe<C>
+    match first
+      some(first_value) => match second
+        some(second_value) => some(combine(first_value, second_value))
+        none => none
+      none => none
+
+  function maybe_match<T, R>
+    takes on_some: fn(T) -> R
+    takes on_none: R
+    takes item: Maybe<T>
+    returns R
+    match item
+      some(value) => on_some(value)
+      none => on_none
+
+  law maybe_map_identity<A>
+    for any item: Maybe<A>
+    then maybe_map(value => value, item) is item
+
+  law maybe_map_composition<A, B, C>
+    for any first: fn(A) -> B
+    for any second: fn(B) -> C
+    for any item: Maybe<A>
+    then maybe_map(second, maybe_map(first, item)) is maybe_map(value => second(first(value)), item)
+
+  law maybe_bind_left_identity<A, B>
+    for any value: A
+    for any next: fn(A) -> Maybe<B>
+    then maybe_bind(next, maybe_pure(value)) is next(value)
+
+  law maybe_then_right_identity<A>
+    for any item: Maybe<A>
+    then item |> maybe_then(value => some(value)) is item
+
+  law maybe_bind_equals_flatten_map<A, B>
+    for any next: fn(A) -> Maybe<B>
+    for any item: Maybe<A>
+    then maybe_bind(next, item) is maybe_flatten(maybe_map(next, item))
+
+  law maybe_bind_associative<A, B, C>
+    for any first: fn(A) -> Maybe<B>
+    for any second: fn(B) -> Maybe<C>
+    for any item: Maybe<A>
+    then maybe_bind(second, maybe_bind(first, item)) is maybe_flatten(maybe_map(value => maybe_bind(second, first(value)), item))
+
+  law maybe_then_associative<A>
+    for any first: fn(A) -> Maybe<A>
+    for any second: fn(A) -> Maybe<A>
+    for any item: Maybe<A>
+    then item |> maybe_then(first) |> maybe_then(second) is item |> maybe_then(value => first(value) |> maybe_then(second))
+
+  law maybe_map_short_circuits_none<A, B>
+    for any transform: fn(A) -> B
+    then maybe_map(transform, none) is none
+
+  law maybe_bind_short_circuits_none<A, B>
+    for any next: fn(A) -> Maybe<B>
+    then maybe_bind(next, none) is none
+
+  law maybe_or_keeps_some<T>
+    for any value: T
+    for any fallback: Maybe<T>
+    then maybe_or(fallback, some(value)) is some(value)
+
+  law maybe_or_recovers_none<T>
+    for any fallback: Maybe<T>
+    then maybe_or(fallback, none) is fallback
+
+  law maybe_unwrap_or_some<T>
+    for any value: T
+    for any fallback: T
+    then maybe_unwrap_or(fallback, some(value)) is value
+
+  law maybe_unwrap_or_none<T>
+    for any fallback: T
+    then maybe_unwrap_or(fallback, none) is fallback
+
+  law maybe_zip_none_first<A, B>
+    for any second: Maybe<B>
+    then maybe_zip(second, none) is none
+
+  law maybe_zip_none_second<A, B>
+    for any first: Maybe<A>
+    then maybe_zip(none, first) is none

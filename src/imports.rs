@@ -151,11 +151,7 @@ impl Collector {
         let mut local_lines = Vec::new();
         for (idx, line) in source.lines().enumerate() {
             let line_no = idx + 1;
-            let stripped = match line.find('#') {
-                Some(p) => &line[..p],
-                None => line,
-            }
-            .trim();
+            let stripped = crate::text::before_comment(line).trim();
             if stripped.is_empty() {
                 continue;
             }

@@ -1,0 +1,257 @@
+program Result Helpers Example
+  import "../lib/base.bean"
+
+  enum OrderError
+    missing_price
+    non_positive_amount
+    over_limit
+    insufficient_budget
+    division_by_zero
+
+  enum Batch
+    empty_batch
+    next_item(amount: Int, rest: Batch)
+
+  function checked_divide
+    takes total: Int
+    takes parts: Int
+    returns Int
+    requires parts is greater than 0
+    total / parts
+
+  function check_positive_price
+    takes amount: Int
+    returns Result<Int, OrderError>
+    if amount is greater than 0 then ok(amount) else err(non_positive_amount)
+
+  function split_equally
+    takes parts: Int
+    takes total: Int
+    returns Result<Int, OrderError>
+    if parts is greater than 0 then ok(checked_divide(total, parts)) else err(division_by_zero)
+
+  function quote_order
+    takes raw_price: Maybe<Int>
+    takes quantity: Int
+    takes limit: Int
+    returns Result<Int, OrderError>
+    raw_price
+      |> result_from_maybe(missing_price)
+      |> result_bind(check_positive_price)
+      |> result_ensure(price => quantity is greater than 0, non_positive_amount)
+      |> result_map(price => price * quantity)
+      |> result_ensure(total => total is at most limit, over_limit)
+
+  function cap_over_limit_error
+    takes limit: Int
+    takes error: OrderError
+    returns Result<Int, OrderError>
+    match error
+      over_limit => ok(limit)
+      missing_price => err(missing_price)
+      non_positive_amount => err(non_positive_amount)
+      insufficient_budget => err(insufficient_budget)
+      division_by_zero => err(division_by_zero)
+
+  function quote_with_cap
+    takes raw_price: Maybe<Int>
+    takes quantity: Int
+    takes limit: Int
+    returns Result<Int, OrderError>
+    quote_order(raw_price, quantity, limit) |> result_recover(error => cap_over_limit_error(limit, error))
+
+  function split_quote
+    takes raw_price: Maybe<Int>
+    takes quantity: Int
+    takes limit: Int
+    takes parts: Int
+    returns Result<Int, OrderError>
+    quote_order(raw_price, quantity, limit) |> result_then(total => split_equally(parts, total))
+
+  function combine_quotes
+    takes first: Result<Int, OrderError>
+    takes second: Result<Int, OrderError>
+    returns Result<Pair<Int, Int>, OrderError>
+    result_zip(second, first)
+
+  function total_two_quotes
+    takes first: Result<Int, OrderError>
+    takes second: Result<Int, OrderError>
+    returns Result<Int, OrderError>
+    result_map2((a, b) => a + b, second, first)
+
+  function route_choice
+    takes input: Either<OrderError, Int>
+    returns Result<Int, OrderError>
+    input |> either_map_right(amount => amount * 2) |> either_to_result
+
+  function debit_budget
+    takes amount: Int
+    takes spent: Int
+    takes budget: Int
+    returns StateResult<Int, Int, OrderError>
+    if amount is greater than budget then step_err(insufficient_budget, budget) else step_ok(spent + amount, budget - amount)
+
+  function charge_step
+    takes amount: Int
+    takes spent: Int
+    takes budget: Int
+    returns StateResult<Int, Int, OrderError>
+    step_ok(spent, budget)
+      |> state_guard((s, b) => amount is greater than 0, non_positive_amount)
+      |> state_then((s, b) => debit_budget(amount, s, b))
+
+  # If either payment fails, keep the balance after the last successful payment.
+  function run_two_charges
+    takes initial_budget: Int
+    takes first_charge: Int
+    takes second_charge: Int
+    returns StateResult<Int, Int, OrderError>
+    charge_step(first_charge, 0, initial_budget)
+      |> state_then((spent, remaining) => charge_step(second_charge, spent, remaining))
+
+  function recover_budget_error
+    takes error: OrderError
+    takes budget: Int
+    returns StateResult<Int, Int, OrderError>
+    match error
+      insufficient_budget => step_ok(0, budget)
+      missing_price => step_err(missing_price, budget)
+      non_positive_amount => step_err(non_positive_amount, budget)
+      over_limit => step_err(over_limit, budget)
+      division_by_zero => step_err(division_by_zero, budget)
+
+  function run_two_charges_or_keep_budget
+    takes initial_budget: Int
+    takes first_charge: Int
+    takes second_charge: Int
+    returns StateResult<Int, Int, OrderError>
+    run_two_charges(initial_budget, first_charge, second_charge) |> state_recover(recover_budget_error)
+
+  # Later items cannot replace an earlier failure.
+  function process_batch
+    takes items: Batch
+    takes current: StateResult<Int, Int, OrderError>
+    returns StateResult<Int, Int, OrderError>
+    match items
+      empty_batch => current
+      next_item(amount, rest) => process_batch(rest, current |> state_then((spent, budget) => charge_step(amount, spent, budget)))
+
+  function poll_price_status
+    takes price: Poll<Int>
+    takes target: Int
+    returns Poll<Cmp>
+    price |> poll_map(amount => cmp_ints(amount, target))
+
+  law missing_price_short_circuits
+    for any quantity: Int
+    for any limit: Int
+    then quote_order(none, quantity, limit) is err(missing_price)
+
+  law non_positive_price_short_circuits
+    for any price: Int
+    for any quantity: Int
+    for any limit: Int
+    when price is at most 0
+    then quote_order(some(price), quantity, limit) is err(non_positive_amount)
+
+  law valid_quote_within_limit
+    for any price: Int
+    for any quantity: Int
+    for any limit: Int
+    when price is greater than 0
+    when quantity is greater than 0
+    when price * quantity is at most limit
+    then quote_order(some(price), quantity, limit) is ok(price * quantity)
+
+  law over_limit_recovers_to_cap
+    for any price: Int
+    for any quantity: Int
+    for any limit: Int
+    when price is greater than 0
+    when quantity is greater than 0
+    when price * quantity is greater than limit
+    then quote_with_cap(some(price), quantity, limit) is ok(limit)
+
+  law split_quote_rejects_zero_parts
+    for any price: Int
+    for any quantity: Int
+    for any limit: Int
+    when price is greater than 0
+    when quantity is greater than 0
+    when price * quantity is at most limit
+    then split_quote(some(price), quantity, limit, 0) is err(division_by_zero)
+
+  law combine_quotes_keeps_first_error
+    for any first_error: OrderError
+    for any second_error: OrderError
+    then combine_quotes(err(first_error), err(second_error)) is err(first_error)
+
+  law workflow_stops_on_first_failure_and_keeps_initial_budget
+    for any budget: Int
+    for any first_charge: Int
+    for any second_charge: Int
+    when first_charge is at most 0
+    then run_two_charges(budget, first_charge, second_charge) is step_err(non_positive_amount, budget)
+
+  law charge_step_valid_debit
+    for any amount: Int
+    for any spent: Int
+    for any budget: Int
+    when amount is greater than 0
+    when amount is at most budget
+    then charge_step(amount, spent, budget) is step_ok(spent + amount, budget - amount)
+
+  law charge_step_over_budget_preserves_state
+    for any amount: Int
+    for any spent: Int
+    for any budget: Int
+    when amount is greater than 0
+    when amount is greater than budget
+    then charge_step(amount, spent, budget) is step_err(insufficient_budget, budget)
+
+  law workflow_stops_on_second_failure_and_preserves_first_debit
+    for any budget: Int
+    for any first_charge: Int
+    for any second_charge: Int
+    when first_charge is greater than 0
+    when first_charge is at most budget
+    when second_charge is greater than 0
+    when second_charge is greater than budget - first_charge
+    then run_two_charges(budget, first_charge, second_charge) is step_err(insufficient_budget, budget - first_charge)
+
+  law workflow_recovery_preserves_remaining_budget
+    for any budget: Int
+    for any first_charge: Int
+    for any second_charge: Int
+    when first_charge is greater than 0
+    when first_charge is at most budget
+    when second_charge is greater than 0
+    when second_charge is greater than budget - first_charge
+    then run_two_charges_or_keep_budget(budget, first_charge, second_charge) is step_ok(0, budget - first_charge)
+
+  law invalid_second_charge_cannot_increase_the_balance
+    for any budget: Int
+    for any first_charge: Int
+    for any second_charge: Int
+    when first_charge is greater than 0
+    when first_charge is at most budget
+    when second_charge is at most 0
+    then run_two_charges(budget, first_charge, second_charge) is step_err(non_positive_amount, budget - first_charge)
+
+  law workflow_reports_total_spent_and_balance
+    for any budget: Int
+    for any first_charge: Int
+    for any second_charge: Int
+    when first_charge is greater than 0
+    when first_charge is at most budget
+    when second_charge is greater than 0
+    when second_charge is at most budget - first_charge
+    then run_two_charges(budget, first_charge, second_charge) is step_ok(first_charge + second_charge, budget - first_charge - second_charge)
+
+  law process_batch_preserves_prior_failure
+    for any items: Batch
+    for any error: OrderError
+    for any budget: Int
+    then process_batch(items, step_err(error, budget)) is step_err(error, budget)
+    prove by induction on items

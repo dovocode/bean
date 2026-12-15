@@ -163,11 +163,7 @@ fn preprocess_lines(source: &str) -> Result<Vec<Line<'_>>, String> {
                 ch as u32
             ));
         }
-        let stripped = match raw.find('#') {
-            Some(pos) => &raw[..pos],
-            None => raw,
-        }
-        .trim_end();
+        let stripped = crate::text::before_comment(raw).trim_end();
         if stripped.trim().is_empty() {
             continue;
         }
@@ -856,11 +852,7 @@ fn parse_type_param_list(
 pub fn is_program_source(source: &str) -> bool {
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     for raw in source.lines() {
-        let s = match raw.find('#') {
-            Some(pos) => &raw[..pos],
-            None => raw,
-        }
-        .trim();
+        let s = crate::text::before_comment(raw).trim();
         if s.is_empty() {
             continue;
         }
@@ -876,7 +868,31 @@ pub fn parse_program_from_path(path: &Path) -> Result<Program, String> {
 }
 
 pub fn parse_program(source: &str) -> Result<Program, String> {
-    let lines = preprocess_lines(source)?;
+    let mut lines = preprocess_lines(source)?;
+    // A pipeline is one expression. Keep physical line numbers for later declarations.
+    let mut pipelines = HashMap::new();
+    for group in lines.chunk_by(|_, next| next.text.starts_with("|>")) {
+        let start = &group[0];
+        if start.text.starts_with("|>") {
+            return Err(format!("line {}: expected a value before '|>'", start.no));
+        }
+        for step in &group[1..] {
+            if step.indent != start.indent + 2 {
+                return Err(format!("line {}: indent each '|>' two spaces past the starting value", step.no));
+            }
+            let text = pipelines.entry(start.no).or_insert_with(|| start.text.to_string());
+            text.push(' ');
+            text.push_str(step.text);
+        }
+    }
+    if !pipelines.is_empty() {
+        lines.retain(|line| !line.text.starts_with("|>"));
+        for line in &mut lines {
+            if let Some(text) = pipelines.get(&line.no) {
+                line.text = text;
+            }
+        }
+    }
     if lines.is_empty() {
         return Err("empty program file".to_string());
     }
@@ -4648,8 +4664,19 @@ impl<'a> ExprParser<'a> {
         if let Some(exp_ty) = self.expected {
             if let Some((exp_d, exp_args)) = self.ctx.data_idx_of(exp_ty) {
                 if exp_d == data_idx {
-                    for (&tp, &ea) in tparams.iter().zip(&exp_args) {
-                        subst.entry(tp).or_insert(ea);
+                    // In Result<Result<A, E>, E>, the value carried by ok
+                    // can determine E even though ok has no error field.
+                    let mut inferred = HashMap::new();
+                    for (&tp, &expected) in tparams.iter().zip(&exp_args) {
+                        if let Some(&known) = subst.get(&tp) {
+                            if !self.ctx.unify_type(expected, known, &mut inferred) {
+                                inferred.clear();
+                                break;
+                            }
+                        }
+                    }
+                    for (&tp, &expected) in tparams.iter().zip(&exp_args) {
+                        subst.entry(tp).or_insert_with(|| self.ctx.subst_type(expected, &inferred));
                     }
                 }
             }

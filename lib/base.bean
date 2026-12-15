@@ -1,0 +1,7 @@
+program Base Standard Library
+  import "core.bean"
+  import "pair.bean"
+  import "maybe.bean"
+  import "either.bean"
+  import "result.bean"
+  import "state_result.bean"

@@ -1,6 +1,6 @@
 use super::proof::ProofFailure;
 use crate::imports::SourceLine;
-use std::fmt::Write;
+use crate::text::quote;
 
 #[derive(Default)]
 pub(crate) struct LawReport {
@@ -109,23 +109,4 @@ impl LawReport {
             rows.join(",")
         )
     }
-}
-
-fn quote(value: &str) -> String {
-    let mut out = String::from("\"");
-    for c in value.chars() {
-        match c {
-            '"' | '\\' => {
-                out.push('\\');
-                out.push(c);
-            }
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\0'..='\u{1f}' => write!(out, "\\u{:04x}", c as u32).unwrap(),
-            _ => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }

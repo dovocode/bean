@@ -141,6 +141,8 @@ cargo run --quiet -- emit rocq tests/reference/Forward.bean > "$work/Forward.v"
 cargo run --quiet -- emit rocq tests/reference/AddZero.bean > "$work/Generated.v"
 # Every theory must export offline, even those written with "ask".
 bean="${CARGO_TARGET_DIR:-target}/debug/bean"
+"$bean" emit rocq lib/base.bean > "$work/BeanBase.v"
+test "$(grep -c '^Print Assumptions ' "$work/BeanBase.v")" = 82
 for source in examples/*.bean examples/plugins/*.bean; do
   if ! grep -q '^theory ' "$source"; then continue; fi
   name=$(basename "$source" .bean)

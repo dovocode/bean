@@ -165,3 +165,47 @@ fn nested_callbacks_use_the_concrete_type_in_proof_exports() {
         "n = 0",
     );
 }
+
+#[test]
+fn an_inner_result_determines_the_outer_error_type() {
+    let source = "program Nested
+  enum Result<A, E>
+    ok(value: A)
+    err(error: E)
+
+  fn quote(price: Int) -> Result<Int, Bool>
+    if price > 0 then ok(price) else err(false)
+
+  fn flatten<A, E>(nested: Result<Result<A, E>, E>) -> Result<A, E>
+    match nested
+      ok(value) => value
+      err(error) => err(error)
+
+  fn total(price: Int) -> Result<Int, Bool>
+    flatten(ok(quote(price)))
+";
+    for (input, expected) in [("total(4)", "ok(4)"), ("total(0)", "err(false)")] {
+        let out = bean(&["run"], source, &[input]);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(String::from_utf8_lossy(&out.stdout)
+            .starts_with(&format!("{expected} : Result<Int, Bool>")));
+    }
+    for target in ["rust", "go", "typescript"] {
+        let out = bean(&["emit", target], source, &[]);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let bad = source.replace(
+            "total(price: Int) -> Result<Int, Bool>",
+            "total(price: Int) -> Result<Int, Int>",
+        );
+        let rejected = bean(&["emit", target], &bad, &[]);
+        assert!(!rejected.status.success() && rejected.stdout.is_empty());
+    }
+}

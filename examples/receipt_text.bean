@@ -1,0 +1,6 @@
+program Receipt
+  io fn receipt(total: Int) -> Int
+    print "Order #7 🫘" # The number belongs to the message.
+    print "Café \"to go\" \\ %s:", total
+    print ""
+    total

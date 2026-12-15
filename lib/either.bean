@@ -1,0 +1,167 @@
+program Either Helpers
+  enum Either<L, R>
+    left(value: L)
+    right(value: R)
+
+  function either_is_left<L, R>
+    takes item: Either<L, R>
+    returns Bool
+    match item
+      left(_) => true
+      right(_) => false
+
+  function either_is_right<L, R>
+    takes item: Either<L, R>
+    returns Bool
+    match item
+      left(_) => false
+      right(_) => true
+
+  function either_swap<L, R>
+    takes item: Either<L, R>
+    returns Either<R, L>
+    match item
+      left(value) => right(value)
+      right(value) => left(value)
+
+  function either_map_left<L, R, L2>
+    takes transform: fn(L) -> L2
+    takes item: Either<L, R>
+    returns Either<L2, R>
+    match item
+      left(value) => left(transform(value))
+      right(value) => right(value)
+
+  function either_map_right<L, R, R2>
+    takes transform: fn(R) -> R2
+    takes item: Either<L, R>
+    returns Either<L, R2>
+    match item
+      left(value) => left(value)
+      right(value) => right(transform(value))
+
+  function either_bimap<L, R, L2, R2>
+    takes transform_left: fn(L) -> L2
+    takes transform_right: fn(R) -> R2
+    takes item: Either<L, R>
+    returns Either<L2, R2>
+    match item
+      left(value) => left(transform_left(value))
+      right(value) => right(transform_right(value))
+
+  function either_bind<L, A, B>
+    takes next: fn(A) -> Either<L, B>
+    takes item: Either<L, A>
+    returns Either<L, B>
+    match item
+      left(value) => left(value)
+      right(value) => next(value)
+
+  function either_then<L, A>
+    takes next: fn(A) -> Either<L, A>
+    takes item: Either<L, A>
+    returns Either<L, A>
+    either_bind(next, item)
+
+  function either_flatten<L, R>
+    takes nested: Either<L, Either<L, R>>
+    returns Either<L, R>
+    match nested
+      left(value) => left(value)
+      right(inner) => inner
+
+  function either_or_else<L, L2, R>
+    takes handle: fn(L) -> Either<L2, R>
+    takes item: Either<L, R>
+    returns Either<L2, R>
+    match item
+      left(value) => handle(value)
+      right(value) => right(value)
+
+  function either_fold<L, R, Out>
+    takes on_left: fn(L) -> Out
+    takes on_right: fn(R) -> Out
+    takes item: Either<L, R>
+    returns Out
+    match item
+      left(value) => on_left(value)
+      right(value) => on_right(value)
+
+  function either_left_or<L, R>
+    takes fallback: L
+    takes item: Either<L, R>
+    returns L
+    match item
+      left(value) => value
+      right(_) => fallback
+
+  function either_right_or<L, R>
+    takes fallback: R
+    takes item: Either<L, R>
+    returns R
+    match item
+      left(_) => fallback
+      right(value) => value
+
+  law either_swap_involution<L, R>
+    for any item: Either<L, R>
+    then either_swap(either_swap(item)) is item
+
+  law either_bimap_identity<L, R>
+    for any item: Either<L, R>
+    then either_bimap(l => l, r => r, item) is item
+
+  law either_bimap_composition<L, R, L2, R2, L3, R3>
+    for any fl1: fn(L) -> L2
+    for any fl2: fn(L2) -> L3
+    for any fr1: fn(R) -> R2
+    for any fr2: fn(R2) -> R3
+    for any item: Either<L, R>
+    then either_bimap(fl2, fr2, either_bimap(fl1, fr1, item)) is either_bimap(l => fl2(fl1(l)), r => fr2(fr1(r)), item)
+
+  law either_bind_left_identity<L, A, B>
+    for any value: A
+    for any next: fn(A) -> Either<L, B>
+    then either_bind(next, right(value)) is next(value)
+
+  law either_then_right_identity<L, A>
+    for any item: Either<L, A>
+    then item |> either_then(value => right(value)) is item
+
+  law either_bind_short_circuits_left<L, A, B>
+    for any reason: L
+    for any next: fn(A) -> Either<L, B>
+    then either_bind(next, left(reason)) is left(reason)
+
+  law either_bind_equals_flatten_map<L, A, B>
+    for any next: fn(A) -> Either<L, B>
+    for any item: Either<L, A>
+    then either_bind(next, item) is either_flatten(either_map_right(next, item))
+
+  law either_bind_associative<L, A, B, C>
+    for any first: fn(A) -> Either<L, B>
+    for any second: fn(B) -> Either<L, C>
+    for any item: Either<L, A>
+    then either_bind(second, either_bind(first, item)) is either_flatten(either_map_right(value => either_bind(second, first(value)), item))
+
+  law either_or_else_keeps_right<L, L2, R>
+    for any value: R
+    for any handle: fn(L) -> Either<L2, R>
+    then either_or_else(handle, right(value)) is right(value)
+
+  law either_or_else_handles_left<L, L2, R>
+    for any reason: L
+    for any handle: fn(L) -> Either<L2, R>
+    then either_or_else(handle, left(reason)) is handle(reason)
+
+  law either_fold_left<L, R, Out>
+    for any value: L
+    for any on_left: fn(L) -> Out
+    for any on_right: fn(R) -> Out
+    then either_fold(on_left, on_right, left(value)) is on_left(value)
+
+  law either_fold_right<L, R, Out>
+    for any value: R
+    for any on_left: fn(L) -> Out
+    for any on_right: fn(R) -> Out
+    then either_fold(on_left, on_right, right(value)) is on_right(value)

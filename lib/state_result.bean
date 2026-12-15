@@ -1,0 +1,155 @@
+program StateResult Helpers
+  import "pair.bean"
+  import "result.bean"
+
+  # Keep the current state on both success and failure.
+  enum StateResult<S, A, E>
+    step_ok(value: A, state: S)
+    step_err(error: E, state: S)
+
+  function state_pure<S, A, E>
+    takes value: A
+    takes state: S
+    returns StateResult<S, A, E>
+    step_ok(value, state)
+
+  function state_fail<S, A, E>
+    takes error: E
+    takes state: S
+    returns StateResult<S, A, E>
+    step_err(error, state)
+
+  function state_is_ok<S, A, E>
+    takes step: StateResult<S, A, E>
+    returns Bool
+    match step
+      step_ok(_, _) => true
+      step_err(_, _) => false
+
+  function state_get_state<S, A, E>
+    takes step: StateResult<S, A, E>
+    returns S
+    match step
+      step_ok(_, state) => state
+      step_err(_, state) => state
+
+  function state_map<S, A, B, E>
+    takes transform: fn(A) -> B
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, B, E>
+    match step
+      step_ok(value, state) => step_ok(transform(value), state)
+      step_err(error, state) => step_err(error, state)
+
+  function state_map_err<S, A, E, F>
+    takes transform: fn(E) -> F
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, A, F>
+    match step
+      step_ok(value, state) => step_ok(value, state)
+      step_err(error, state) => step_err(transform(error), state)
+
+  function state_bind<S, A, B, E>
+    takes next: fn(A, S) -> StateResult<S, B, E>
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, B, E>
+    match step
+      step_ok(value, state) => next(value, state)
+      step_err(error, state) => step_err(error, state)
+
+  function state_then<S, A, E>
+    takes next: fn(A, S) -> StateResult<S, A, E>
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, A, E>
+    match step
+      step_ok(value, state) => next(value, state)
+      step_err(error, state) => step_err(error, state)
+
+  function state_modify<S, A, E>
+    takes update: fn(S) -> S
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, A, E>
+    match step
+      step_ok(value, state) => step_ok(value, update(state))
+      step_err(error, state) => step_err(error, state)
+
+  function state_guard<S, A, E>
+    takes check: fn(A, S) -> Bool
+    takes error: E
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, A, E>
+    match step
+      step_ok(value, state) => if check(value, state) then step_ok(value, state) else step_err(error, state)
+      step_err(existing, state) => step_err(existing, state)
+
+  function state_recover<S, A, E>
+    takes handle: fn(E, S) -> StateResult<S, A, E>
+    takes step: StateResult<S, A, E>
+    returns StateResult<S, A, E>
+    match step
+      step_ok(value, state) => step_ok(value, state)
+      step_err(error, state) => handle(error, state)
+
+  function state_to_result<S, A, E>
+    takes step: StateResult<S, A, E>
+    returns Result<Pair<A, S>, Pair<E, S>>
+    match step
+      step_ok(value, state) => ok(pair_of(value, state))
+      step_err(error, state) => err(pair_of(error, state))
+
+  law state_map_identity<S, A, E>
+    for any step: StateResult<S, A, E>
+    then state_map(value => value, step) is step
+
+  law state_map_composition<S, A, B, C, E>
+    for any first: fn(A) -> B
+    for any second: fn(B) -> C
+    for any step: StateResult<S, A, E>
+    then state_map(second, state_map(first, step)) is state_map(value => second(first(value)), step)
+
+  law state_bind_left_identity<S, A, B, E>
+    for any value: A
+    for any state: S
+    for any next: fn(A, S) -> StateResult<S, B, E>
+    then state_bind(next, step_ok(value, state)) is next(value, state)
+
+  law state_then_right_identity<S, A, E>
+    for any step: StateResult<S, A, E>
+    then step |> state_then((value, state) => step_ok(value, state)) is step
+
+  law state_then_associative<S, A, E>
+    for any first: fn(A, S) -> StateResult<S, A, E>
+    for any second: fn(A, S) -> StateResult<S, A, E>
+    for any step: StateResult<S, A, E>
+    then step |> state_then(first) |> state_then(second) is step |> state_then((value, state) => first(value, state) |> state_then(second))
+
+  law state_bind_short_circuits_and_preserves_state<S, A, B, E>
+    for any error: E
+    for any state: S
+    for any next: fn(A, S) -> StateResult<S, B, E>
+    then state_bind(next, step_err(error, state)) is step_err(error, state)
+
+  law state_modify_skips_failed_step<S, A, E>
+    for any error: E
+    for any state: S
+    for any update: fn(S) -> S
+    then state_modify(update, step_err(error, state)) is step_err(error, state)
+
+  law state_guard_keeps_first_error<S, A, E>
+    for any check: fn(A, S) -> Bool
+    for any first_error: E
+    for any later_error: E
+    for any state: S
+    then state_guard(check, later_error, step_err(first_error, state)) is step_err(first_error, state)
+
+  law state_recover_keeps_ok<S, A, E>
+    for any value: A
+    for any state: S
+    for any handle: fn(E, S) -> StateResult<S, A, E>
+    then state_recover(handle, step_ok(value, state)) is step_ok(value, state)
+
+  law state_recover_sees_failure_state<S, A, E>
+    for any error: E
+    for any state: S
+    for any handle: fn(E, S) -> StateResult<S, A, E>
+    then state_recover(handle, step_err(error, state)) is handle(error, state)

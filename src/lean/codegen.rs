@@ -10,6 +10,7 @@ use std::fmt::Write;
 
 use super::ast::*;
 use crate::generate::Target;
+use crate::text::quote;
 
 pub fn generate_program(program: &Program, target: Target) -> Result<String, String> {
     let checked = |f: &FuncDecl| f.template == Template::Source(0) && !f.preconditions.is_empty();
@@ -1522,9 +1523,9 @@ fn emit_go_expr(
                 (Some(m), Some(v)) => {
                     let vty = infer_go_ret_ty(program, v, "int64");
                     let ve = emit_go_expr(program, v, bend_ctx, &vty, in_generic);
-                    format!("func() {bty} {{ fmt.Println({:?}, {ve}); return {b} }}()", m)
+                    format!("func() {bty} {{ fmt.Println({}, {ve}); return {b} }}()", quote(m))
                 }
-                (Some(m), None) => format!("func() {bty} {{ fmt.Println({:?}); return {b} }}()", m),
+                (Some(m), None) => format!("func() {bty} {{ fmt.Println({}); return {b} }}()", quote(m)),
                 (None, Some(v)) => {
                     let vty = infer_go_ret_ty(program, v, "int64");
                     let ve = emit_go_expr(program, v, bend_ctx, &vty, in_generic);
@@ -2114,11 +2115,11 @@ fn emit_ts_expr(
             let b = emit_ts_expr(program, body, bend_ctx);
             match (msg, value) {
                 (Some(m), Some(v)) => format!(
-                    "(() => {{ console.log({:?}, {}); return {b}; }})()",
-                    m,
+                    "(() => {{ console.log(\"%s\", {}, {}); return {b}; }})()",
+                    quote(m),
                     emit_ts_expr(program, v, bend_ctx)
                 ),
-                (Some(m), None) => format!("(() => {{ console.log({:?}); return {b}; }})()", m),
+                (Some(m), None) => format!("(() => {{ console.log({}); return {b}; }})()", quote(m)),
                 (None, Some(v)) => format!(
                     "(() => {{ console.log({}); return {b}; }})()",
                     emit_ts_expr(program, v, bend_ctx)

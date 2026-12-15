@@ -103,7 +103,7 @@ fn theorem(
             writeln!(steps, "  all: unfold {var} in *; clear {var}.").unwrap();
         }
     }
-    let goal = Rocq.comparison(program, law.op, &law.lhs, &law.rhs)?;
+    let goal = Rocq.goal(program, law.op, &law.lhs, &law.rhs, &law.type_params)?;
     if let Some(induction) = Rocq.induction(program, law, term, functions)? {
         steps.push_str(&induction);
     } else {

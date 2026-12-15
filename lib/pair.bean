@@ -1,0 +1,95 @@
+program Pair Helpers
+  enum Pair<A, B>
+    pair_of(first: A, second: B)
+
+  function pair_first<A, B>
+    takes item: Pair<A, B>
+    returns A
+    match item
+      pair_of(first, _) => first
+
+  function pair_second<A, B>
+    takes item: Pair<A, B>
+    returns B
+    match item
+      pair_of(_, second) => second
+
+  function pair_swap<A, B>
+    takes item: Pair<A, B>
+    returns Pair<B, A>
+    match item
+      pair_of(first, second) => pair_of(second, first)
+
+  function pair_duplicate<A>
+    takes value: A
+    returns Pair<A, A>
+    pair_of(value, value)
+
+  function pair_map_first<A, B, C>
+    takes transform: fn(A) -> C
+    takes item: Pair<A, B>
+    returns Pair<C, B>
+    match item
+      pair_of(first, second) => pair_of(transform(first), second)
+
+  function pair_map_second<A, B, C>
+    takes transform: fn(B) -> C
+    takes item: Pair<A, B>
+    returns Pair<A, C>
+    match item
+      pair_of(first, second) => pair_of(first, transform(second))
+
+  function pair_bimap<A, B, C, D>
+    takes transform_first: fn(A) -> C
+    takes transform_second: fn(B) -> D
+    takes item: Pair<A, B>
+    returns Pair<C, D>
+    match item
+      pair_of(first, second) => pair_of(transform_first(first), transform_second(second))
+
+  function pair_apply<A, B, C>
+    takes combine: fn(A, B) -> C
+    takes item: Pair<A, B>
+    returns C
+    match item
+      pair_of(first, second) => combine(first, second)
+
+  law pair_first_projection<A, B>
+    for any first: A
+    for any second: B
+    then pair_first(pair_of(first, second)) is first
+
+  law pair_second_projection<A, B>
+    for any first: A
+    for any second: B
+    then pair_second(pair_of(first, second)) is second
+
+  law pair_eta<A, B>
+    for any item: Pair<A, B>
+    then pair_of(pair_first(item), pair_second(item)) is item
+
+  law pair_swap_involution<A, B>
+    for any item: Pair<A, B>
+    then pair_swap(pair_swap(item)) is item
+
+  law pair_bimap_identity<A, B>
+    for any item: Pair<A, B>
+    then pair_bimap(a => a, b => b, item) is item
+
+  law pair_bimap_composition<A, B, C, D, E, F>
+    for any first_a: fn(A) -> C
+    for any second_a: fn(C) -> E
+    for any first_b: fn(B) -> D
+    for any second_b: fn(D) -> F
+    for any item: Pair<A, B>
+    then pair_bimap(second_a, second_b, pair_bimap(first_a, first_b, item)) is pair_bimap(a => second_a(first_a(a)), b => second_b(first_b(b)), item)
+
+  law pair_map_first_keeps_second<A, B, C>
+    for any transform: fn(A) -> C
+    for any item: Pair<A, B>
+    then pair_second(pair_map_first(transform, item)) is pair_second(item)
+
+  law pair_map_second_keeps_first<A, B, C>
+    for any transform: fn(B) -> C
+    for any item: Pair<A, B>
+    then pair_first(pair_map_second(transform, item)) is pair_first(item)

@@ -129,6 +129,10 @@ impl Backend {
     }
 
     pub(super) fn term(self, program: &Program, expr: &Expr) -> Result<String, String> {
+        self.term_in_law(program, expr, &[])
+    }
+
+    fn term_in_law(self, program: &Program, expr: &Expr, generics: &[usize]) -> Result<String, String> {
         let sub = |e: &Expr| self.term(program, e);
         let apply = |name: String, args: &[Expr]| -> Result<String, String> {
             let mut call = format!("({name}");
@@ -179,7 +183,7 @@ impl Backend {
                     sub(body)?
                 )
             }
-            Expr::Call { func_idx, args, .. } => {
+            Expr::Call { func_idx, args, type_args } => {
                 let f = &program.functions[*func_idx];
                 if self == Self::Rocq
                     && matches!(f.recursion, Recursion::Measured(_))
@@ -188,7 +192,19 @@ impl Backend {
                     let values = args.iter().map(sub).collect::<Result<Vec<_>, _>>()?;
                     format!("(f_{} ({}))", f.name, values.join(", "))
                 } else {
-                    apply(format!("f_{}", f.name), args)?
+                    // An empty constructor (such as none) may hide one of
+                    // the type parameters on both sides of the equation.
+                    let mut name = format!("f_{}", f.name);
+                    if !type_args.is_empty() && type_args.iter().all(|arg| {
+                        matches!(arg, Type::TypeVar(v) if generics.contains(v))
+                    }) {
+                        name.insert(0, '@');
+                        for &ty in type_args {
+                            name.push(' ');
+                            name.push_str(&self.argument_type(program, ty)?);
+                        }
+                    }
+                    apply(name, args)?
                 }
             }
             Expr::Apply { callee, args } => apply(sub(callee)?, args)?,
@@ -365,6 +381,17 @@ impl Backend {
         lhs: &Expr,
         rhs: &Expr,
     ) -> Result<String, String> {
+        self.goal(program, op, lhs, rhs, &[])
+    }
+
+    pub(super) fn goal(
+        self,
+        program: &Program,
+        op: GoalOp,
+        lhs: &Expr,
+        rhs: &Expr,
+        generics: &[usize],
+    ) -> Result<String, String> {
         let symbol = match op {
             GoalOp::Ne if self == Self::Rocq => "<>",
             GoalOp::Le if self == Self::Rocq => "<=",
@@ -378,7 +405,7 @@ impl Backend {
         };
         Ok(format!(
             "{} {symbol} {}",
-            self.term(program, lhs)?,
+            self.term_in_law(program, lhs, generics)?,
             self.term(program, rhs)?
         ))
     }
@@ -431,7 +458,7 @@ pub(super) fn compile(program: &Program, proofs: &[ProofTerm]) -> Result<Certifi
         }
         lean.push_str(&format!(
             "{} := by\n",
-            Backend::Lean.comparison(program, law.op, &law.lhs, &law.rhs)?
+            Backend::Lean.goal(program, law.op, &law.lhs, &law.rhs, &law.type_params)?
         ));
         if !steps.is_empty() {
             steps.push("?_".into());

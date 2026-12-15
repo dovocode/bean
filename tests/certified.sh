@@ -44,6 +44,9 @@ check_lean "$work/Native.lean"
 check_lean "$work/CubicIdentities.lean"
 "$bean" emit lean examples/solved/whole_numbers.bean --offline > "$work/WholeNumbers.lean"
 check_lean "$work/WholeNumbers.lean"
+"$bean" emit lean lib/base.bean > "$work/BeanBase.lean"
+test "$(grep -c '^#print axioms ' "$work/BeanBase.lean")" = 82
+check_lean "$work/BeanBase.lean"
 # Include new examples automatically. Replay the saved proofs with no helper on PATH.
 theories=0
 laws=0

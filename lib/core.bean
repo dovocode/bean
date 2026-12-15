@@ -1,0 +1,270 @@
+program Core Helpers
+  enum Unit
+    unit_value
+
+  enum Cmp
+    less
+    equal
+    greater
+
+  enum Poll<T>
+    ready(value: T)
+    pending
+
+  function bool_not
+    takes flag: Bool
+    returns Bool
+    not flag
+
+  function bool_and
+    takes first: Bool
+    takes second: Bool
+    returns Bool
+    if first then second else false
+
+  function bool_or
+    takes first: Bool
+    takes second: Bool
+    returns Bool
+    if first then true else second
+
+  function bool_xor
+    takes first: Bool
+    takes second: Bool
+    returns Bool
+    if first then not second else second
+
+  function bool_implies
+    takes premise: Bool
+    takes conclusion: Bool
+    returns Bool
+    if premise then conclusion else true
+
+  function bool_eq
+    takes first: Bool
+    takes second: Bool
+    returns Bool
+    first == second
+
+  function int_eq
+    takes first: Int
+    takes second: Int
+    returns Bool
+    first == second
+
+  function int_min
+    takes first: Int
+    takes second: Int
+    returns Int
+    if first is at most second then first else second
+
+  function int_max
+    takes first: Int
+    takes second: Int
+    returns Int
+    if first is at least second then first else second
+
+  function cmp_ints
+    takes first: Int
+    takes second: Int
+    returns Cmp
+    if first is less than second then less else if first is greater than second then greater else equal
+
+  function cmp_flip
+    takes order: Cmp
+    returns Cmp
+    match order
+      less => greater
+      equal => equal
+      greater => less
+
+  function cmp_is_less
+    takes order: Cmp
+    returns Bool
+    match order
+      less => true
+      equal => false
+      greater => false
+
+  function cmp_is_equal
+    takes order: Cmp
+    returns Bool
+    match order
+      less => false
+      equal => true
+      greater => false
+
+  function cmp_is_greater
+    takes order: Cmp
+    returns Bool
+    match order
+      less => false
+      equal => false
+      greater => true
+
+  function cmp_then
+    takes next: Cmp
+    takes first: Cmp
+    returns Cmp
+    match first
+      equal => next
+      less => less
+      greater => greater
+
+  function poll_pure<T>
+    takes value: T
+    returns Poll<T>
+    ready(value)
+
+  function poll_is_ready<T>
+    takes item: Poll<T>
+    returns Bool
+    match item
+      ready(_) => true
+      pending => false
+
+  function poll_is_pending<T>
+    takes item: Poll<T>
+    returns Bool
+    match item
+      ready(_) => false
+      pending => true
+
+  function poll_map<A, B>
+    takes transform: fn(A) -> B
+    takes item: Poll<A>
+    returns Poll<B>
+    match item
+      ready(value) => ready(transform(value))
+      pending => pending
+
+  function poll_bind<A, B>
+    takes next: fn(A) -> Poll<B>
+    takes item: Poll<A>
+    returns Poll<B>
+    match item
+      ready(value) => next(value)
+      pending => pending
+
+  function poll_flatten<T>
+    takes nested: Poll<Poll<T>>
+    returns Poll<T>
+    match nested
+      ready(inner) => inner
+      pending => pending
+
+  function poll_unwrap_or<T>
+    takes fallback: T
+    takes item: Poll<T>
+    returns T
+    match item
+      ready(value) => value
+      pending => fallback
+
+  function poll_or<T>
+    takes fallback: Poll<T>
+    takes item: Poll<T>
+    returns Poll<T>
+    match item
+      ready(value) => ready(value)
+      pending => fallback
+
+  law unit_is_unique
+    for any value: Unit
+    then value is unit_value
+
+  law bool_not_involution
+    for any flag: Bool
+    then bool_not(bool_not(flag)) is flag
+
+  law bool_de_morgan_and
+    for any left: Bool
+    for any right: Bool
+    then bool_not(bool_and(left, right)) is bool_or(bool_not(left), bool_not(right))
+
+  law bool_de_morgan_or
+    for any left: Bool
+    for any right: Bool
+    then bool_not(bool_or(left, right)) is bool_and(bool_not(left), bool_not(right))
+
+  law bool_eq_reflexive
+    for any flag: Bool
+    then bool_eq(flag, flag) is true
+
+  law int_eq_reflexive
+    for any value: Int
+    then int_eq(value, value) is true
+
+  law cmp_ints_reflexive
+    for any value: Int
+    then cmp_ints(value, value) is equal
+
+  law cmp_ints_less_antisymmetric
+    for any left: Int
+    for any right: Int
+    when left is less than right
+    then cmp_flip(cmp_ints(left, right)) is cmp_ints(right, left)
+
+  law cmp_ints_greater_antisymmetric
+    for any left: Int
+    for any right: Int
+    when left is greater than right
+    then cmp_flip(cmp_ints(left, right)) is cmp_ints(right, left)
+
+  law cmp_flip_involution
+    for any order: Cmp
+    then cmp_flip(cmp_flip(order)) is order
+
+  law cmp_then_equal_left
+    for any order: Cmp
+    then cmp_then(order, equal) is order
+
+  law cmp_then_equal_right
+    for any order: Cmp
+    then cmp_then(equal, order) is order
+
+  law poll_map_identity<A>
+    for any item: Poll<A>
+    then poll_map(value => value, item) is item
+
+  law poll_map_composition<A, B, C>
+    for any first: fn(A) -> B
+    for any second: fn(B) -> C
+    for any item: Poll<A>
+    then poll_map(second, poll_map(first, item)) is poll_map(value => second(first(value)), item)
+
+  law poll_bind_left_identity<A, B>
+    for any value: A
+    for any next: fn(A) -> Poll<B>
+    then poll_bind(next, poll_pure(value)) is next(value)
+
+  function poll_then<A>
+    takes next: fn(A) -> Poll<A>
+    takes item: Poll<A>
+    returns Poll<A>
+    poll_bind(next, item)
+
+  law poll_then_right_identity<A>
+    for any item: Poll<A>
+    then item |> poll_then(value => ready(value)) is item
+
+  law poll_bind_equals_flatten_map<A, B>
+    for any next: fn(A) -> Poll<B>
+    for any item: Poll<A>
+    then poll_bind(next, item) is poll_flatten(poll_map(next, item))
+
+  law poll_bind_associative<A, B, C>
+    for any first: fn(A) -> Poll<B>
+    for any second: fn(B) -> Poll<C>
+    for any item: Poll<A>
+    then poll_bind(second, poll_bind(first, item)) is poll_flatten(poll_map(value => poll_bind(second, first(value)), item))
+
+  law poll_then_associative<A>
+    for any first: fn(A) -> Poll<A>
+    for any second: fn(A) -> Poll<A>
+    for any item: Poll<A>
+    then item |> poll_then(first) |> poll_then(second) is item |> poll_then(value => first(value) |> poll_then(second))
+
+  law poll_bind_short_circuits_pending<A, B>
+    for any next: fn(A) -> Poll<B>
+    then poll_bind(next, pending) is pending
