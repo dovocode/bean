@@ -23,7 +23,7 @@ use std::time::Instant;
 use std::{env, fs, process::ExitCode};
 
 const USAGE: &str = "Usage:
-  bean check   <file.bean> [--max-states N] [--param NAME=INT]...
+  bean check   <file.bean> [--graph] [--max-states N] [--param NAME=INT]...
   bean prove   <file.bean> [--max-k N] [--max-states N] [--show-proof] [--verdict] [--emit-proof-terms]
   bean verdict <file.bean> [--show-proof] [--emit-proof-terms | --all]
   bean refine  <concrete.bean> <abstract.bean> [--map \"ABS_FIELD = CONC_EXPR\"]... [--check-liveness] [--max-states N] [--param NAME=INT]...
@@ -133,6 +133,7 @@ struct Options {
     verdict: bool,
     emit_proof_terms: bool,
     check_liveness: bool,
+    graph: bool,
     params: HashMap<String, i32>,
     refine_maps: Vec<(String, String)>,
 }
@@ -156,6 +157,7 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
     let mut verdict = false;
     let mut emit_proof_terms = false;
     let mut check_liveness = false;
+    let mut graph = false;
     let mut params: HashMap<String, i32> = HashMap::new();
     let mut refine_maps: Vec<(String, String)> = Vec::new();
 
@@ -289,6 +291,10 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
                 emit_proof_terms = true;
                 i += 1;
             }
+            "--graph" => {
+                graph = true;
+                i += 1;
+            }
             "--check-liveness" => {
                 check_liveness = true;
                 i += 1;
@@ -402,6 +408,7 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
             verdict,
             emit_proof_terms,
             check_liveness,
+            graph,
             params,
             refine_maps,
         },
@@ -590,6 +597,14 @@ fn check_model(model: &model::Model, opts: &Options) -> Result<(), String> {
     let param_vals = resolve_params(model, &opts.params)?;
     let graph = check::verify_with_params(model, opts.limit, &param_vals)
         .map_err(|error| format!("{}: {error}", model.name))?;
+    if opts.graph {
+        use std::io::{self, Write};
+        return match io::stdout().lock().write_all(generate::dot(model, &graph).as_bytes()) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+            Err(error) => Err(format!("cannot write graph: {error}")),
+        };
+    }
     let transitions: usize = graph.edges.iter().map(Vec::len).sum();
     let sym_note = if model.symmetric_groups.is_empty() {
         ""
@@ -638,6 +653,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     let (command, path, opts) = parse_args(args)?;
     let source = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
 
+    if opts.graph && (!matches!(command, Command::Check)
+        || lean::parser::is_program_source(&source)
+        || (certify::recognizes(&source) && opts.params.is_empty()))
+    {
+        return Err("--graph requires a finite model check or a population with --param".into());
+    }
     if opts.all {
         if !matches!(command, Command::Verdict) || !certify::is_theory(&source) {
             return Err("--all requires 'bean verdict' on a theory".into());

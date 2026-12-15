@@ -10,3 +10,4 @@ bash tests/reference/compare_proofs.sh
 bash tests/generated.sh
 node tests/reference/compare.mjs
 node tests/reference/compare_distributed.mjs
+node tests/reference/compare_choices.mjs

@@ -1,3 +1,4 @@
+mod choices;
 use crate::model::*;
 use std::fmt::Write;
 
@@ -17,6 +18,16 @@ pub fn generate(model: &Model, target: Target) -> String {
         Target::TypeScript => generate_typescript(model),
         Target::Wgsl => unreachable!("wgsl target is handled only for Bean program files"),
     }
+}
+
+fn param_names(model: &Model) -> String {
+    param_decls(model, "", "")
+}
+
+fn param_decls(model: &Model, ty: &str, separator: &str) -> String {
+    model.params.iter().enumerate()
+        .map(|(i, p)| format!("{}_{i}{separator}{ty}", sanitize_ident(&p.name)))
+        .collect::<Vec<_>>().join(", ")
 }
 
 fn sanitize_ident(name: &str) -> String {
@@ -144,66 +155,34 @@ fn generate_rust(model: &Model) -> String {
     writeln!(out, "#[allow(dead_code, unused_variables)]").unwrap();
     writeln!(out, "impl State {{").unwrap();
 
-    // start()
-    if n_params == 0 {
-        writeln!(out, "    pub fn start() -> Self {{").unwrap();
-        writeln!(out, "        let params: [i32; 0] = [];").unwrap();
-        writeln!(out, "        let fields: [i32; 0] = [];").unwrap();
-        write!(out, "        let init = [").unwrap();
-        for (i, field) in model.fields.iter().enumerate() {
-            if i > 0 {
-                out.push_str(", ");
-            }
-            write!(
-                out,
-                "(|| -> Option<i32> {{ {} }})().expect(\"verified initial state\")",
-                emit_rust_int(&field.initial)
-            )
-            .unwrap();
-        }
-        writeln!(out, "];").unwrap();
-        writeln!(out, "        Self {{ fields: init }}").unwrap();
-        writeln!(out, "    }}\n").unwrap();
-    } else {
-        let param_args: Vec<String> = model
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| format!("{}_{i}: i32", sanitize_ident(&p.name)))
-            .collect();
-        let param_names: Vec<String> = model
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| format!("{}_{i}", sanitize_ident(&p.name)))
-            .collect();
-        writeln!(
-            out,
-            "    pub fn start({}) -> Option<Self> {{",
-            param_args.join(", ")
-        )
-        .unwrap();
-        writeln!(out, "        let params = [{}];", param_names.join(", ")).unwrap();
-        writeln!(out, "        let fields: [i32; 0] = [];").unwrap();
-        for assumption in &model.param_assumptions {
-            writeln!(
-                out,
-                "        if !({})? {{ return None; }}",
-                emit_rust_bool(assumption)
-            )
-            .unwrap();
-        }
-        writeln!(out, "        let init = [").unwrap();
-        for field in &model.fields {
-            writeln!(out, "            ({})?,", emit_rust_int(&field.initial)).unwrap();
-        }
-        writeln!(out, "        ];").unwrap();
-        writeln!(out, "        Some(Self {{ params, fields: init }})").unwrap();
-        writeln!(out, "    }}\n").unwrap();
+    let args = param_decls(model, "i32", ": ");
+    let names = param_names(model);
+    let params = if n_params > 0 { "params, " } else { "" };
+    if model.additional_starts.is_empty() {
+        let (result, start) = if n_params == 0 {
+            ("Self", "Self::starts().pop().expect(\"verified initial state\")".to_owned())
+        } else {
+            ("Option<Self>", format!("Self::starts({names}).pop()"))
+        };
+        writeln!(out, "    pub fn start({args}) -> {result} {{ {start} }}").unwrap();
     }
+    writeln!(out, "    pub fn starts({args}) -> Vec<Self> {{").unwrap();
+    writeln!(out, "        let params: [i32; {n_params}] = [{names}];").unwrap();
+    writeln!(out, "        let fields: [i32; 0] = [];").unwrap();
+    writeln!(out, "        (|| -> Option<Vec<Self>> {{").unwrap();
+    for assumption in &model.param_assumptions {
+        writeln!(out, "            if !({})? {{ return None; }}", emit_rust_bool(assumption)).unwrap();
+    }
+    writeln!(out, "            let mut starts = Vec::new();").unwrap();
+    for root in model.starts() {
+        let values = root.iter().map(|e| format!("({})?", emit_rust_int(e))).collect::<Vec<_>>().join(", ");
+        writeln!(out, "            let root = Self {{ {params}fields: [{values}] }};").unwrap();
+        writeln!(out, "            if !starts.contains(&root) {{ starts.push(root); }}").unwrap();
+    }
+    writeln!(out, "            Some(starts)\n        }})().unwrap_or_default()\n    }}").unwrap();
 
     // step()
-    writeln!(out, "    pub fn step(&self, action: &str) -> Option<Self> {{").unwrap();
+    let by_index = choices::rust_steps(model, &mut out);
     if n_params == 0 {
         writeln!(out, "        let params: [i32; 0] = [];").unwrap();
     } else {
@@ -211,8 +190,8 @@ fn generate_rust(model: &Model) -> String {
     }
     writeln!(out, "        let fields = self.fields;").unwrap();
     writeln!(out, "        match action {{").unwrap();
-    for action in &model.actions {
-        writeln!(out, "            \"{}\" => {{", escape_str(&action.name)).unwrap();
+    for (id, action) in model.actions.iter().enumerate() {
+        writeln!(out, "            {} => {{", choices::key(by_index, id, action)).unwrap();
         for guard in &action.guards {
             writeln!(
                 out,
@@ -346,75 +325,47 @@ fn generate_go(model: &Model) -> String {
     let n_params = model.params.len();
 
     writeln!(out, "// Generated by Bean from model '{}'.", escape_str(&model.name)).unwrap();
-    writeln!(out, "package bean\n").unwrap();
+    writeln!(out, "package bean\n\nimport (\n    \"strconv\"\n    \"strings\"\n)\n").unwrap();
     out.push_str(GO_HELPERS);
     writeln!(out).unwrap();
 
-    if n_params == 0 {
-        writeln!(out, "type State struct {{").unwrap();
-        writeln!(out, "\tfields [{n_fields}]int32").unwrap();
-        writeln!(out, "}}\n").unwrap();
-
-        writeln!(out, "func Start() State {{").unwrap();
-        writeln!(out, "\tvar params [0]int32").unwrap();
-        writeln!(out, "\tvar fields [0]int32").unwrap();
-        writeln!(out, "\t_ = params").unwrap();
-        writeln!(out, "\t_ = fields").unwrap();
-        writeln!(out, "\tvar init [{n_fields}]int32").unwrap();
-        for (i, field) in model.fields.iter().enumerate() {
-            writeln!(out, "\tinit[{i}] = ({}).v", emit_go_int(&field.initial)).unwrap();
-        }
-        writeln!(out, "\treturn State{{fields: init}}").unwrap();
-        writeln!(out, "}}\n").unwrap();
-    } else {
-        writeln!(out, "type State struct {{").unwrap();
+    writeln!(out, "type State struct {{").unwrap();
+    if n_params > 0 {
         writeln!(out, "\tparams [{n_params}]int32").unwrap();
-        writeln!(out, "\tfields [{n_fields}]int32").unwrap();
-        writeln!(out, "}}\n").unwrap();
-
-        let param_args: Vec<String> = model
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| format!("{}_{i} int32", sanitize_ident(&p.name)))
-            .collect();
-        let param_names: Vec<String> = model
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| format!("{}_{i}", sanitize_ident(&p.name)))
-            .collect();
-        writeln!(out, "func Start({}) (State, bool) {{", param_args.join(", ")).unwrap();
-        writeln!(
-            out,
-            "\tparams := [{n_params}]int32{{{}}}",
-            param_names.join(", ")
-        )
-        .unwrap();
-        writeln!(out, "\tvar fields [0]int32").unwrap();
-        writeln!(out, "\t_ = fields").unwrap();
-        for assumption in &model.param_assumptions {
-            writeln!(
-                out,
-                "\tif c := {}; !c.ok || !c.v {{ return State{{}}, false }}",
-                emit_go_bool(assumption)
-            )
-            .unwrap();
-        }
-        writeln!(out, "\tvar init [{n_fields}]int32").unwrap();
-        for (i, field) in model.fields.iter().enumerate() {
-            writeln!(
-                out,
-                "\tif r := {}; !r.ok {{ return State{{}}, false }} else {{ init[{i}] = r.v }}",
-                emit_go_int(&field.initial)
-            )
-            .unwrap();
-        }
-        writeln!(out, "\treturn State{{params: params, fields: init}}, true").unwrap();
-        writeln!(out, "}}\n").unwrap();
     }
+    writeln!(out, "\tfields [{n_fields}]int32\n}}\n").unwrap();
+    let args = param_decls(model, "int32", " ");
+    let names = param_names(model);
+    if model.additional_starts.is_empty() {
+        if n_params == 0 {
+            writeln!(out, "func Start() State {{ return Starts()[0] }}").unwrap();
+        } else {
+            writeln!(out, "func Start({args}) (State, bool) {{").unwrap();
+            writeln!(out, "\tstates := Starts({names})").unwrap();
+            writeln!(out, "\tif len(states) == 0 {{ return State{{}}, false }}").unwrap();
+            writeln!(out, "\treturn states[0], true\n}}").unwrap();
+        }
+    }
+    writeln!(out, "func Starts({args}) []State {{").unwrap();
+    writeln!(out, "\tparams := [{n_params}]int32{{{names}}}").unwrap();
+    writeln!(out, "\t_ = params").unwrap();
+    for assumption in &model.param_assumptions {
+        writeln!(out, "\tif c := {}; !c.ok || !c.v {{ return nil }}", emit_go_bool(assumption)).unwrap();
+    }
+    writeln!(out, "\tvar starts []State").unwrap();
+    let params = if n_params > 0 { "params: params" } else { "" };
+    for root in model.starts() {
+        writeln!(out, "\t{{\n\t\troot := State{{{params}}}").unwrap();
+        for (i, value) in root.iter().enumerate() {
+            writeln!(out, "\t\tif r := {}; !r.ok {{ return nil }} else {{ root.fields[{i}] = r.v }}", emit_go_int(value)).unwrap();
+        }
+        writeln!(out, "\t\tseen := false").unwrap();
+        writeln!(out, "\t\tfor _, other := range starts {{ if root == other {{ seen = true; break }} }}").unwrap();
+        writeln!(out, "\t\tif !seen {{ starts = append(starts, root) }}\n\t}}").unwrap();
+    }
+    writeln!(out, "\treturn starts\n}}").unwrap();
 
-    writeln!(out, "func (s State) Step(action string) (State, bool) {{").unwrap();
+    let by_index = choices::go_steps(model, &mut out);
     if n_params == 0 {
         writeln!(out, "\tvar params [0]int32").unwrap();
     } else {
@@ -424,8 +375,8 @@ fn generate_go(model: &Model) -> String {
     writeln!(out, "\t_ = params").unwrap();
     writeln!(out, "\t_ = fields").unwrap();
     writeln!(out, "\tswitch action {{").unwrap();
-    for action in &model.actions {
-        writeln!(out, "\tcase \"{}\":", escape_str(&action.name)).unwrap();
+    for (id, action) in model.actions.iter().enumerate() {
+        writeln!(out, "\tcase {}:", choices::key(by_index, id, action)).unwrap();
         for guard in &action.guards {
             writeln!(
                 out,
@@ -659,71 +610,33 @@ fn generate_typescript(model: &Model) -> String {
         writeln!(out, "  }}\n").unwrap();
     }
 
-    if n_params == 0 {
-        writeln!(out, "  static start(): State {{").unwrap();
-        writeln!(out, "    const params: readonly number[] = [];").unwrap();
-        writeln!(out, "    const fields: readonly number[] = [];").unwrap();
-        writeln!(out, "    void params; void fields;").unwrap();
-        writeln!(out, "    const init: number[] = [").unwrap();
-        for field in &model.fields {
-            writeln!(out, "      ({}) as number,", emit_ts_int(&field.initial)).unwrap();
+    let args = param_decls(model, "number", ": ");
+    let names = param_names(model);
+    if model.additional_starts.is_empty() {
+        if n_params == 0 {
+            writeln!(out, "  static start(): State {{ return State.starts()[0]!; }}").unwrap();
+        } else {
+            writeln!(out, "  static start({args}): State | undefined {{ return State.starts({names})[0]; }}").unwrap();
         }
-        writeln!(out, "    ];").unwrap();
-        writeln!(out, "    return new State(init);").unwrap();
-        writeln!(out, "  }}\n").unwrap();
-    } else {
-        let param_args: Vec<String> = model
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| format!("{}_{i}: number", sanitize_ident(&p.name)))
-            .collect();
-        let param_names: Vec<String> = model
-            .params
-            .iter()
-            .enumerate()
-            .map(|(i, p)| format!("{}_{i}", sanitize_ident(&p.name)))
-            .collect();
-        writeln!(
-            out,
-            "  static start({}): State | undefined {{",
-            param_args.join(", ")
-        )
-        .unwrap();
-        writeln!(
-            out,
-            "    const params: readonly number[] = [{}];",
-            param_names.join(", ")
-        )
-        .unwrap();
-        writeln!(
-            out,
-            "    if (!params.every(isInt32)) {{ return undefined; }}"
-        )
-        .unwrap();
-        writeln!(out, "    const fields: readonly number[] = [];").unwrap();
-        writeln!(out, "    void fields;").unwrap();
-        for assumption in &model.param_assumptions {
-            writeln!(
-                out,
-                "    if ({} !== true) {{ return undefined; }}",
-                emit_ts_bool(assumption)
-            )
-            .unwrap();
-        }
-        writeln!(out, "    const init: number[] = [];").unwrap();
-        for field in &model.fields {
-            writeln!(out, "    {{").unwrap();
-            writeln!(out, "      const v = {};", emit_ts_int(&field.initial)).unwrap();
-            writeln!(out, "      if (v === undefined) {{ return undefined; }}").unwrap();
-            writeln!(out, "      init.push(v);").unwrap();
-            writeln!(out, "    }}").unwrap();
-        }
-        writeln!(out, "    return new State(params, init);").unwrap();
-        writeln!(out, "  }}\n").unwrap();
     }
+    writeln!(out, "  static starts({args}): State[] {{").unwrap();
+    writeln!(out, "    const params: readonly number[] = [{names}];").unwrap();
+    writeln!(out, "    if (!params.every(isInt32)) return [];").unwrap();
+    for assumption in &model.param_assumptions {
+        writeln!(out, "    if ({} !== true) return [];", emit_ts_bool(assumption)).unwrap();
+    }
+    writeln!(out, "    const starts: State[] = [];").unwrap();
+    let params = if n_params > 0 { "params, " } else { "" };
+    for root in model.starts() {
+        writeln!(out, "    {{\n      const init: number[] = [];").unwrap();
+        for value in root {
+            writeln!(out, "      {{ const v = {}; if (v === undefined) return []; init.push(v); }}", emit_ts_int(value)).unwrap();
+        }
+        writeln!(out, "      if (!starts.some(s => s.#fields.every((v, i) => v === init[i]))) starts.push(new State({params}init));\n    }}").unwrap();
+    }
+    writeln!(out, "    return starts;\n  }}").unwrap();
 
-    writeln!(out, "  step(action: string): State | undefined {{").unwrap();
+    let by_index = choices::ts_steps(model, &mut out);
     if n_params == 0 {
         writeln!(out, "    const params: readonly number[] = [];").unwrap();
     } else {
@@ -732,8 +645,8 @@ fn generate_typescript(model: &Model) -> String {
     writeln!(out, "    const fields = this.#fields;").unwrap();
     writeln!(out, "    void params; void fields;").unwrap();
     writeln!(out, "    switch (action) {{").unwrap();
-    for action in &model.actions {
-        writeln!(out, "      case \"{}\": {{", escape_str(&action.name)).unwrap();
+    for (id, action) in model.actions.iter().enumerate() {
+        writeln!(out, "      case {}: {{", choices::key(by_index, id, action)).unwrap();
         for guard in &action.guards {
             writeln!(
                 out,
@@ -888,3 +801,21 @@ void isInt32; void beanNeg; void beanAdd; void beanSub; void beanMul; void beanI
 void beanEq; void beanNe; void beanLt; void beanLe; void beanGt; void beanGe;
 void beanNot; void beanAnd; void beanOr; void beanImplies;
 "#;
+
+/// DOT keeps every enabled edge, including parallel edges and explicit self-loops.
+pub fn dot(model: &Model, graph: &Graph) -> String {
+    let mut out = String::from("digraph Bean {\n");
+    for (id, state) in graph.states.iter().enumerate() {
+        let label = escape_str(&model.describe_state(state));
+        let root = if graph.initials.binary_search(&id).is_ok() { ", initial=true" } else { "" };
+        writeln!(out, "  {id} [label=\"{label}\"{root}];").unwrap();
+    }
+    for (from, edges) in graph.edges.iter().enumerate() {
+        for &(index, to) in edges {
+            let label = escape_str(&model.actions[index].name);
+            writeln!(out, "  {from} -> {to} [label=\"{label}\"];").unwrap();
+        }
+    }
+    out.push_str("}\n");
+    out
+}

@@ -60,7 +60,7 @@ pub fn check_liveness(
                     .transpose()?;
                 check_avoidance(
                     model, graph, parents, &enabled, &wf_actions, &sf_actions,
-                    &claim.label, &[0], &goal, required.as_deref(),
+                    &claim.label, &graph.initials, &goal, required.as_deref(),
                 )?;
             }
             ClaimKind::LeadsTo { trigger, target } => {
@@ -468,7 +468,7 @@ pub fn check_refinement_liveness(
                     .map(|values| lift(&values));
                 check_avoidance(
                     concrete, conc_graph, parents, &enabled, &wf_actions, &sf_actions,
-                    &claim.label, &[0], &conc_t, required.as_deref(),
+                    &claim.label, &conc_graph.initials, &conc_t, required.as_deref(),
                 )
             }
             ClaimKind::LeadsTo { trigger, target } => {
@@ -992,7 +992,7 @@ fn reconstruct_stem(
     after_trigger.reverse();
     let trigger_state = cur;
 
-    // Backtrack from trigger_state to initial state (0) via BFS `parents`
+    // Backtrack from trigger_state to an initial state via BFS `parents`
     let mut to_trigger = Vec::new();
     let mut node = trigger_state;
     while let Some((p, a)) = parents[node] {
@@ -1001,9 +1001,8 @@ fn reconstruct_stem(
     }
     to_trigger.reverse();
 
-    let trigger_step_idx = to_trigger.len();
     to_trigger.extend(after_trigger);
-    (to_trigger, trigger_step_idx)
+    (to_trigger, node)
 }
 
 fn format_prefix(
@@ -1013,10 +1012,10 @@ fn format_prefix(
     avoid_parent: &HashMap<usize, Option<(usize, usize)>>,
     state: usize,
 ) -> String {
-    let (stem, _trigger_idx) = reconstruct_stem(parents, avoid_parent, state);
+    let (stem, root) = reconstruct_stem(parents, avoid_parent, state);
     let mut lines = vec![format!(
         "  initial: {}",
-        model.describe_state(&graph.states[0])
+        model.describe_state(&graph.states[root])
     )];
     for (idx, &(action, state)) in stem.iter().enumerate() {
         lines.push(format!(
@@ -1069,10 +1068,10 @@ fn format_lasso_trace(
             &model.actions[action].name
         }
     };
-    let (stem, _trigger_idx) = reconstruct_stem(parents, avoid_parent, anchor);
+    let (stem, root) = reconstruct_stem(parents, avoid_parent, anchor);
     let mut lines = vec![format!(
         "  initial: {}",
-        model.describe_state(&graph.states[0])
+        model.describe_state(&graph.states[root])
     )];
     let mut step_no = 0usize;
     for &(action, state) in &stem {

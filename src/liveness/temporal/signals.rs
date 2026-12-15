@@ -26,10 +26,7 @@ pub(crate) fn signal_witness(
         }
     }
 
-    let mut graph = Graph {
-        states: vec![],
-        edges: vec![],
-    };
+    let mut graph = Graph::default();
     let mut ids = HashMap::new();
     let mut parents = Vec::new();
     let mut enabled = Vec::new();

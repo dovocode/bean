@@ -120,6 +120,7 @@ impl Population<'_> {
             actions,
             claims,
             enums: Vec::new(),
+            additional_starts: Vec::new(),
             symmetric_groups: Vec::new(),
         })
     }

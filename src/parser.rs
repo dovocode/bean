@@ -201,6 +201,7 @@ enum RuleSection {
 }
 
 struct PendingAction {
+    alternative: bool,
     line_no: usize,
     name: String,
     fairness: Fairness,
@@ -444,6 +445,7 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
     let mut model_name: Option<String> = None;
     let mut ctx = ParseCtx::new();
     let mut actions: Vec<Action> = Vec::new();
+    let mut additional_starts = Vec::new();
     let mut action_names: HashSet<String> = HashSet::new();
     let mut claims: Vec<Claim> = Vec::new();
 
@@ -543,13 +545,24 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                     finalize_action(act, &ctx, &mut actions, &mut action_names)?;
                 }
 
-                if let Some((fairness, rest)) = strip_action_header(content) {
+                let alternate_rule = content.strip_prefix("or rule ");
+                if let Some(rest) = content.strip_prefix("also start with ") {
+                    section = Section::Body;
+                    additional_starts.push(parse_start(rest, line_no, &ctx)?);
+                } else if let Some((fairness, rest)) = strip_action_header(content)
+                    .or_else(|| alternate_rule.map(|name| (Fairness::None, name)))
+                {
                     section = Section::Body;
                     let (name, binders) = parse_action_header(rest, line_no, &ctx)?;
-                    if binders.is_empty() && action_names.contains(&name) {
+                    if alternate_rule.is_some() {
+                        if !binders.is_empty() || !action_names.contains(&name) {
+                            return Err(format!("line {line_no}: 'or rule' needs an earlier rule named '{name}' without group bindings"));
+                        }
+                    } else if binders.is_empty() && action_names.contains(&name) {
                         return Err(format!("line {line_no}: duplicate action name '{name}'"));
                     }
                     current_action = Some(PendingAction {
+                        alternative: alternate_rule.is_some(),
                         line_no,
                         name,
                         fairness,
@@ -790,6 +803,7 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
         params: ctx.params.clone(),
         param_assumptions: ctx.param_assumptions.clone(),
         fields: ctx.fields.clone(),
+        additional_starts,
         actions,
         claims,
         symmetric_groups,
@@ -1498,6 +1512,44 @@ fn split_phrase(content: &str, phrase: &[&str]) -> Option<(String, String)> {
     None
 }
 
+// Each additional root overrides the declared defaults, never the previous root.
+fn parse_start(text: &str, line: usize, ctx: &ParseCtx) -> Result<Vec<IntExpr>, String> {
+    let mut start: Vec<_> = ctx.fields.iter().map(|field| field.initial.clone()).collect();
+    let mut written = HashSet::new();
+    let mut rest = text;
+    loop {
+        let (assignment, tail) = split_top_level_comma(rest)
+            .map_or((rest, None), |(head, tail)| (head, Some(tail)));
+        let (name, value) = assignment.split_once('=')
+            .ok_or_else(|| format!("line {line}: expected 'also start with FIELD = VALUE'"))?;
+        let name = name.trim();
+        let (index, ty) = resolve_target_field(name, line, ctx, &HashMap::new())?;
+        if !written.insert(index) {
+            return Err(format!("line {line}: duplicate initial field '{name}'"));
+        }
+        start[index] = match ty {
+            FieldType::Int => {
+                let tokens = tokenize(value.trim(), line)?;
+                let env = HashMap::new();
+                let mut parser = ExprParser::new(&tokens, line, ctx, &env, false, true);
+                let TypedVal::Int(expr) = parser.parse_int_expr()? else {
+                    return Err(format!("line {line}: '{name}' needs an integer"));
+                };
+                parser.expect_end()?;
+                expr.simplify()
+            }
+            FieldType::Enum(id) => {
+                let variant = parse_name(value, line, "initial state", true)?;
+                let value = ctx.enums[id].variants.iter().position(|v| v == &variant)
+                    .ok_or_else(|| format!("line {line}: '{variant}' is not a state of '{name}'"))?;
+                IntExpr::Literal(value as i32)
+            }
+        };
+        let Some(tail) = tail else { return Ok(start) };
+        rest = tail;
+    }
+}
+
 fn finalize_action(
     pending: PendingAction,
     ctx: &ParseCtx,
@@ -1630,17 +1682,22 @@ fn finalize_action(
             ));
         }
 
-        if statically_disabled {
-            continue;
-        }
-
-        if !action_names.insert(concrete_name.clone()) {
+        if pending.alternative {
+            if pending.fairness != Fairness::None
+                || actions.iter().any(|a| a.name == concrete_name && a.fairness != Fairness::None)
+            {
+                return Err(format!("line {}: fairness on alternative branches of '{concrete_name}' is not supported", pending.line_no));
+            }
+        } else if !action_names.insert(concrete_name.clone()) {
             return Err(format!(
                 "line {}: duplicate action name '{concrete_name}'",
                 pending.line_no
             ));
         }
 
+        if statically_disabled {
+            continue;
+        }
         actions.push(Action {
             name: concrete_name,
             fairness: pending.fairness,
@@ -2242,6 +2299,11 @@ fn resolve_target_field(
     let field_name = validate_name_tokens(&words, line_no, "field name", true)?;
     match ctx.symbols.get(&field_name) {
         Some(&Symbol::Field(idx, ty)) => {
+            if ctx.sets.iter().any(|set| set.fields.contains(&idx)) {
+                return Err(format!(
+                    "line {line_no}: cannot write set storage '{field_name}' directly, use add, remove or clear"
+                ));
+            }
             if ctx.queues.iter().any(|q| q.len_field == idx || q.slot_fields.contains(&idx)) {
                 return Err(format!(
                     "line {line_no}: cannot write queue storage '{field_name}' directly, use push, pop or clear"

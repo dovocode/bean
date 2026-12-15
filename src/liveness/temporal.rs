@@ -173,7 +173,7 @@ pub(super) fn check<'a>(
     if let Some(path) = counterexample(
         formula,
         label,
-        &[0],
+        &graph.initials,
         enabled,
         weak,
         strong,
@@ -187,10 +187,7 @@ pub(super) fn check<'a>(
             .iter()
             .map(|&s| graph.states[s].clone())
             .collect();
-        let product = Graph {
-            states,
-            edges: Vec::new(),
-        };
+        let product = Graph { states, ..Graph::default() };
         let trace = format_lasso_trace(
             model,
             &product,
@@ -274,10 +271,7 @@ pub(crate) fn counterexample<'a>(
         }
     }
 
-    let mut product = Graph {
-        states: Vec::new(),
-        edges: Vec::new(),
-    };
+    let mut product = Graph::default();
     let mut parents = Vec::new();
     let mut product_enabled = Vec::new();
     let mut required = Vec::new();

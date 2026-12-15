@@ -240,12 +240,16 @@ impl<'a> Encoder<'a> {
     }
 
     fn encode_init(&mut self, state: &[usize]) -> Result<Formula, String> {
-        let mut items = Vec::new();
-        for (i, field) in self.model.fields.iter().enumerate() {
-            let init_lin = self.encode_int(&field.initial, &[], None)?;
-            items.push(eq_lin(&LinExpr::var(state[i]), &init_lin));
+        let mut roots = Vec::new();
+        for start in self.model.starts() {
+            let mut fields = Vec::new();
+            for (var, value) in state.iter().zip(start) {
+                let initial = self.encode_int(value, &[], None)?;
+                fields.push(eq_lin(&LinExpr::var(*var), &initial));
+            }
+            roots.push(Formula::and(fields));
         }
-        Ok(Formula::and(items))
+        Ok(Formula::or(roots))
     }
 
     fn encode_enum_bounds(&self, state: &[usize]) -> Formula {

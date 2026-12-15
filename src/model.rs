@@ -5,6 +5,7 @@ pub struct Model {
     pub params: Vec<Param>,
     pub param_assumptions: Vec<BoolExpr>,
     pub fields: Vec<Field>,
+    pub additional_starts: Vec<Vec<IntExpr>>,
     pub actions: Vec<Action>,
     pub claims: Vec<Claim>,
     /// Each symmetric group is a list of members, where each member is its list of field indices.
@@ -199,8 +200,9 @@ pub enum UpdateKind {
     Decrease,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Graph {
+    pub initials: Vec<usize>,
     pub states: Vec<Vec<i32>>,
     pub edges: Vec<Vec<(usize, usize)>>,
 }
@@ -435,6 +437,11 @@ impl BoolExpr {
 }
 
 impl Model {
+    pub fn starts(&self) -> impl Iterator<Item = Vec<&IntExpr>> {
+        let first = self.fields.iter().map(|field| &field.initial).collect();
+        std::iter::once(first).chain(self.additional_starts.iter().map(|row| row.iter().collect()))
+    }
+
     pub fn format_value(&self, field_index: usize, value: i32) -> String {
         match self.fields[field_index].ty {
             FieldType::Int => value.to_string(),

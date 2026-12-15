@@ -1,0 +1,22 @@
+model Door choices
+  enum Position: shut, open
+  door: Position = shut
+  also start with door = open
+
+  rule choose
+    when door is shut
+    then door = shut
+
+  or rule choose
+    when door is shut
+    then door = open
+
+  rule stay
+    when door is shut
+    then door = shut
+
+  rule reset
+    when door is open
+    then door = shut
+
+  never gets stuck

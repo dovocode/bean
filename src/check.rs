@@ -56,35 +56,35 @@ pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result
         }
     }
 
-    let mut initial = Vec::with_capacity(model.fields.len());
-    for field in &model.fields {
-        let val = field.initial.eval(&[], None, params).ok_or_else(|| {
-            format!(
-                "arithmetic overflow while computing initial value of field '{}'",
-                field.name
-            )
-        })?;
-        initial.push(val);
-    }
-
-    if let Some(claim) = violated_invariant(model, &initial, params)? {
-        return Err(format!(
-            "claim '{}' violated after 0 steps\n  initial: {}",
-            claim.label,
-            model.describe_state(&initial)
-        ));
-    }
-    let initial = canonicalize_state(model, initial);
-
-    let mut graph = Graph {
-        states: Vec::new(),
-        edges: Vec::new(),
-    };
-    let mut parents: Vec<Option<(usize, usize)>> = Vec::new();
-    let mut ids: HashMap<State, usize> = HashMap::new();
-    let mut skipped_a_state = limit == 0;
-    if limit > 0 {
-        retain(initial, None, &mut graph, &mut parents, &mut ids);
+    let mut graph = Graph::default();
+    let mut parents = Vec::new();
+    let mut ids = HashMap::new();
+    let mut skipped_a_state = false;
+    for start in model.starts() {
+        let mut initial = Vec::with_capacity(model.fields.len());
+        for (expr, field) in start.iter().zip(&model.fields) {
+            let val = expr.eval(&[], None, params).ok_or_else(|| {
+                format!("arithmetic overflow while computing initial value of field '{}'", field.name)
+            })?;
+            initial.push(val);
+        }
+        if let Some(claim) = violated_invariant(model, &initial, params)? {
+            return Err(format!(
+                "claim '{}' violated after 0 steps\n  initial: {}",
+                claim.label,
+                model.describe_state(&initial)
+            ));
+        }
+        let initial = canonicalize_state(model, initial);
+        if ids.contains_key(&initial) {
+            continue;
+        }
+        if graph.states.len() >= limit {
+            skipped_a_state = true;
+            continue;
+        }
+        let root = retain(initial, None, &mut graph, &mut parents, &mut ids);
+        graph.initials.push(root);
     }
 
     let mut layer_start = 0usize;
@@ -639,8 +639,10 @@ pub fn verify_refinement(
     let mut parents: Vec<Option<(usize, usize)>> = vec![None; conc_graph.states.len()];
     let mut seen = vec![false; conc_graph.states.len()];
     let mut queue = std::collections::VecDeque::new();
-    seen[0] = true;
-    queue.push_back(0usize);
+    for &root in &conc_graph.initials {
+        seen[root] = true;
+        queue.push_back(root);
+    }
     while let Some(u) = queue.pop_front() {
         for &(act, v) in &conc_graph.edges[u] {
             if !seen[v] {
@@ -652,13 +654,14 @@ pub fn verify_refinement(
     }
 
     // 1. Check initial state refinement
-    let init_proj = project(&conc_graph.states[0])?;
-    if init_proj != abs_graph.states[0] {
-        return Err(format!(
-            "refinement failed at initial state:\n  concrete projected: {}\n  abstract initial:   {}",
-            abstract_model.describe_state(&init_proj),
-            abstract_model.describe_state(&abs_graph.states[0])
-        ));
+    for &root in &conc_graph.initials {
+        let projected = project(&conc_graph.states[root])?;
+        if !abs_graph.initials.iter().any(|&i| abs_graph.states[i] == projected) {
+            return Err(format!(
+                "refinement failed at initial state: concrete projection ({}) is not an abstract initial state",
+                abstract_model.describe_state(&projected)
+            ));
+        }
     }
 
     // 2. Check every reachable concrete transition against abstract [Next]_vars
@@ -788,6 +791,7 @@ mod tests {
             fields,
             actions,
             claims,
+            additional_starts: Vec::new(),
             symmetric_groups: Vec::new(),
         }
     }

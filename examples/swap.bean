@@ -1,0 +1,12 @@
+model Swap
+  for any size >= 1
+  left = 0
+  right = size
+  also start with left = size, right = 0
+  rule turn
+    then
+      left = right
+      right = left
+  or rule turn
+    then left = left
+  always left + right == size

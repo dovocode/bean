@@ -317,6 +317,7 @@ fn generated_model(rng: &mut Lcg) -> Model {
         fields,
         actions,
         claims,
+        additional_starts: Vec::new(),
         symmetric_groups: Vec::new(),
     };
     assert_valid(&model);
