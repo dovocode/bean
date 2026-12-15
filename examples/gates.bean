@@ -1,0 +1,46 @@
+theory Circuit checks
+  data Bit : Type
+    low : Bit
+    high : Bit
+
+  function invert
+    takes signal: Bit
+    returns Bit
+    match signal
+      Bit.low => Bit.high
+      Bit.high => Bit.low
+
+  function both_high
+    takes left: Bit
+    takes right: Bit
+    returns Bit
+    match left
+      Bit.low => Bit.low
+      Bit.high => right
+
+  function either_high
+    takes left: Bit
+    takes right: Bit
+    returns Bit
+    match left
+      Bit.low => right
+      Bit.high => Bit.high
+
+  law alarm
+    for any front: Bit
+    for any back: Bit
+    then invert (both_high front back) is either_high (invert front) (invert back)
+    check every combination of front, back
+
+  # A property that holds in both cases holds for any input bit.
+  law both_cases_are_enough
+    for any property: Bit -> Prop
+    for any signal: Bit
+    given low_case: property Bit.low
+    given high_case: property Bit.high
+    then property signal
+    split on signal
+    case low
+      use low_case
+    case high
+      use high_case

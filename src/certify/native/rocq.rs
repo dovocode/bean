@@ -153,11 +153,13 @@ fn step(line: &Line<'_>, rest: &[Line<'_>]) -> Result<String> {
         _ if s.starts_with("simplify using ") => {
             let mut vars = s[15..].split_whitespace();
             let f = ident(vars.next().ok_or("missing definition")?)?;
-            let mut simplify = format!("cbn [{f}]");
+            let mut rewrites = String::new();
             for x in vars {
-                write!(simplify, "; try rewrite {}", ident(x)?).unwrap();
+                write!(rewrites, "try rewrite {}; ", ident(x)?).unwrap();
             }
-            format!("{simplify}; reflexivity")
+            // cbn may keep a wrapper opaque when its argument is a variable.
+            // Try explicit unfolding only if the recursive reduction failed.
+            format!("first [cbn [{f}]; {rewrites}reflexivity | unfold {f}; {rewrites}reflexivity]")
         }
         _ if s.starts_with("change to ") => format!("change {}", expression(&s[10..])?),
         _ if s.starts_with("case ") => return Ok(String::new()),

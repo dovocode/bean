@@ -3,6 +3,14 @@
 use super::{identifier, Line};
 use std::collections::BTreeMap;
 
+pub(super) const COMBINATIONS: &str = "check every combination of ";
+
+pub(super) fn needs_expansion(step: &str) -> bool {
+    matches!(step, "prove automatically" | "tautology")
+        || step.starts_with(COMBINATIONS)
+        || step.starts_with("ask ")
+}
+
 struct Tactic<'a> {
     parameters: Vec<&'a str>,
     steps: Vec<(usize, String)>,
@@ -179,7 +187,7 @@ pub(super) fn attempts<'a, 's>(
         for line in &rest[..end] {
             if let Some(id) = line.text.strip_prefix("ask ") {
                 identifier(id)?;
-            } else if !matches!(line.text, "prove automatically" | "tautology")
+            } else if !needs_expansion(line.text)
                 && dynamic_rule(line.text).is_none()
                 && !super::starts_proof_block(line.text)
             {
@@ -310,7 +318,7 @@ impl Script {
                 continue;
             }
             let search = text == "search" && lines.peek().is_some_and(|(_, (_, i, _))| i > indent);
-            if !search && !matches!(text.as_str(), "prove automatically" | "tautology") && !text.starts_with("ask ") {
+            if !search && !needs_expansion(text) {
                 output.push((*number, *indent, text.clone()));
                 continue;
             }

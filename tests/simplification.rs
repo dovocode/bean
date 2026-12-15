@@ -51,3 +51,26 @@ fn subtraction_at_zero_depends_on_the_number_type() {
         assert!(!bean(&["verdict"], &bad, &[]).status.success());
     }
 }
+
+#[test]
+fn a_price_must_respect_the_equivalence_relation() {
+    let source = include_str!("../examples/ticket_classes.bean");
+    let broken = source.replace("zone ticket * 5",
+        "match ticket\n      Ticket.single => 5\n      Ticket.return_trip => 8\n      Ticket.express => 10");
+    for command in [
+        &["verdict"][..],
+        &["emit", "bean"],
+        &["emit", "lean"],
+        &["emit", "rocq"],
+    ] {
+        let good = bean(command, source, &[]);
+        assert!(
+            good.status.success(),
+            "{}",
+            String::from_utf8_lossy(&good.stderr)
+        );
+        let out = bean(command, &broken, &[]);
+        assert!(!out.status.success() && out.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("price_ignores_the_representative"));
+    }
+}

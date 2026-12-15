@@ -1,0 +1,26 @@
+theory Ticket classes
+  # The price depends on the zone. Two tickets in the same zone must cost the same.
+  data Ticket : Type
+    single : Ticket
+    return_trip : Ticket
+    express : Ticket
+
+  function zone
+    takes ticket: Ticket
+    returns Nat
+    match ticket
+      Ticket.single => 1
+      Ticket.return_trip => 1
+      Ticket.express => 2
+
+  function price
+    takes ticket: Ticket
+    returns Nat
+    zone ticket * 5
+
+  law price_ignores_the_representative
+    for any first: Ticket
+    for any second: Ticket
+    given same_zone: zone first is zone second
+    then price first is price second
+    simplify using price same_zone

@@ -1,4 +1,5 @@
 mod build;
+mod combinations;
 mod dependent_equality;
 mod higher_order;
 mod plugin;
@@ -262,6 +263,8 @@ impl Checker {
                 self.automatic(g, line)?;
             } else if s == "tautology" {
                 self.tautology(g, line)?;
+            } else if let Some(inputs) = s.strip_prefix(crate::certify::tactics::COMBINATIONS) {
+                self.combinations(g, line, inputs)?;
             } else if s == "search" {
                 self.search(g, line, &rest[..end])?;
                 lines = &rest[end..];

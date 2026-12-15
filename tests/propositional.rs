@@ -210,3 +210,59 @@ fn tautology_obeys_the_search_budget_but_saved_steps_need_no_search() {
     let checked = bean(&["verdict"], &saved, &["--search-budget", "1"]);
     assert!(checked.status.success(), "{}", stderr(&checked));
 }
+
+#[test]
+fn circuit_replay_checks_each_bit_and_the_current_gate_definition() {
+    let source = include_str!("../examples/gates.bean");
+    let proof = passes(&["emit", "bean"], source);
+    assert_eq!(proof.matches("by definition").count(), 4);
+    assert!(!proof.contains("check every combination"));
+    assert!(replay(source, &proof).status.success());
+    let incomplete = proof.replacen("by definition", "", 1);
+    for bad in [source, incomplete.as_str()] {
+        assert!(!replay(source, bad).status.success());
+    }
+    let changed = source.replace("Bit.low => Bit.high", "Bit.low => Bit.low");
+    assert!(!replay(&changed, &proof).status.success());
+    let wrong = source.replace("either_high (invert", "both_high (invert");
+    for command in [
+        &["verdict"][..],
+        &["emit", "bean"],
+        &["emit", "rocq"],
+        &["emit", "lean"],
+    ] {
+        let out = bean(command, &wrong, &[]);
+        assert!(
+            !out.status.success() && out.stdout.is_empty(),
+            "{command:?}"
+        );
+    }
+    assert!(passes(&["emit", "rocq"], source).contains("destruct b_front"));
+    assert!(passes(&["emit", "lean"], source).contains("cases front"));
+}
+
+#[test]
+fn finite_cases_reject_missing_inputs_and_exhaustion() {
+    let source = include_str!("../examples/gates.bean");
+    for (from, to, expected) in [
+        ("front, back", "front, front", "repeated input"),
+        ("front, back", "missing", "finite enum"),
+        ("for any front: Bit", "for any front: Nat", "type mismatch"),
+    ] {
+        let out = bean(&["verdict"], &source.replace(from, to), &[]);
+        assert!(
+            !out.status.success() && stderr(&out).contains(expected),
+            "{}",
+            stderr(&out)
+        );
+    }
+    let natural = "theory Unbounded\n  law test\n    for any n: Nat\n    then n is n\n    check every combination of n";
+    rejected(natural, "finite enum");
+    let limited = bean(&["verdict"], source, &["--search-budget", "3"]);
+    assert!(
+        !limited.status.success() && stderr(&limited).contains("finite cases budget exhausted")
+    );
+    assert!(bean(&["verdict"], source, &["--search-budget", "4"])
+        .status
+        .success());
+}
