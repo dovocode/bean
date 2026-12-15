@@ -25,7 +25,8 @@ use std::{env, fs, process::ExitCode};
 const USAGE: &str = "Usage:
   bean check   <file.bean> [--graph] [--max-states N] [--param NAME=INT]...
   bean prove   <file.bean> [--max-k N] [--max-states N] [--show-proof] [--verdict] [--emit-proof-terms]
-  bean verdict <file.bean> [--show-proof] [--emit-proof-terms | --all]
+  bean verdict <file.bean> [--show-proof] [--emit-proof-terms | --all [--json]]
+  bean format  <file.bean> [--check]
   bean refine  <concrete.bean> <abstract.bean> [--map \"ABS_FIELD = CONC_EXPR\"]... [--check-liveness] [--max-states N] [--param NAME=INT]...
   bean gpu <program.bean> <map|reduce> <function> [--backend egl|opencl]  (integers from stdin)
   bean interact <theory.bean>
@@ -134,6 +135,7 @@ struct Options {
     emit_proof_terms: bool,
     check_liveness: bool,
     graph: bool,
+    json: bool,
     params: HashMap<String, i32>,
     refine_maps: Vec<(String, String)>,
 }
@@ -158,6 +160,7 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
     let mut emit_proof_terms = false;
     let mut check_liveness = false;
     let mut graph = false;
+    let mut json = false;
     let mut params: HashMap<String, i32> = HashMap::new();
     let mut refine_maps: Vec<(String, String)> = Vec::new();
 
@@ -291,6 +294,10 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
                 emit_proof_terms = true;
                 i += 1;
             }
+            "--json" => {
+                json = true;
+                i += 1;
+            }
             "--graph" => {
                 graph = true;
                 i += 1;
@@ -409,6 +416,7 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
             emit_proof_terms,
             check_liveness,
             graph,
+            json,
             params,
             refine_maps,
         },
@@ -627,14 +635,39 @@ fn check_model(model: &model::Model, opts: &Options) -> Result<(), String> {
 fn with_imports<T>(
     path: &str,
     source: &str,
-    check: impl FnOnce(&str, &dyn Fn(String) -> String) -> Result<T, String>,
+    check: impl FnOnce(&str, &dyn Fn(usize) -> crate::imports::SourceLine) -> Result<T, String>,
 ) -> Result<T, String> {
     if certify::has_imports(source) {
         imports::with_locations(Path::new(path), imports::Kind::Theory, check)
     } else {
-        check(source, &std::convert::identity)
+        check(source, &imports::SourceLine::local)
     }
     .map_err(|error| format!("{path}: {error}"))
+}
+
+// Only normalize whitespace that every Bean parser discards. Keep line numbers stable.
+fn format_file(args: &[String]) -> Result<ExitCode, String> {
+    let (path, check) = match args {
+        [path] => (path, false),
+        [path, flag] if flag == "--check" => (path, true),
+        [flag, path] if flag == "--check" => (path, true),
+        _ => return Err("Usage: bean format <file.bean> [--check]".into()),
+    };
+    let source = fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
+    let mut formatted = String::with_capacity(source.len());
+    for line in source.lines() {
+        formatted.push_str(line.trim_end_matches([' ', '\t']));
+        formatted.push('\n');
+    }
+    if check {
+        if formatted != source {
+            return Err(format!("{path}: run 'bean format {path}' to see the formatted file"));
+        }
+    } else {
+        use std::io::{self, Write};
+        io::stdout().lock().write_all(formatted.as_bytes()).map_err(|error| error.to_string())?;
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn run(args: &[String]) -> Result<ExitCode, String> {
@@ -650,7 +683,13 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    if args.first().is_some_and(|s| s == "format") {
+        return format_file(&args[1..]);
+    }
     let (command, path, opts) = parse_args(args)?;
+    if opts.json && !opts.all {
+        return Err("--json requires 'bean verdict --all' on a theory".into());
+    }
     let source = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
 
     if opts.graph && (!matches!(command, Command::Check)
@@ -669,17 +708,22 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         let report = with_imports(&path, &source, |text, locate| {
             certify::report(text, opts.show_proof, &opts.theory, locate)
         })?;
-        let summary = format!(
-            "{} verified, {} unverified, {} disproved",
-            report.verified, report.unverified, report.disproved
-        );
-        let details = report.details.join("\n");
-        if report.disproved > 0 || report.unverified > 0 {
-            eprintln!("{path}\n{details}\n{summary}");
-            return Ok(ExitCode::from(if report.disproved > 0 { 3 } else { 2 }));
+        let exit = if report.disproved > 0 { 3 } else if report.unverified > 0 { 2 } else { 0 };
+        if opts.json {
+            println!("{}", report.json(&path));
+        } else {
+            let summary = format!(
+                "{} verified, {} unverified, {} disproved",
+                report.verified, report.unverified, report.disproved
+            );
+            let details = report.text();
+            if exit != 0 {
+                eprintln!("{path}\n{details}\n{summary}");
+            } else {
+                println!("{details}\nALL PROOFS CHECK ({summary})");
+            }
         }
-        println!("{details}\nALL PROOFS CHECK ({summary})");
-        return Ok(ExitCode::SUCCESS);
+        return Ok(ExitCode::from(exit));
     }
     run_file(command, path, source, opts).map(|()| ExitCode::SUCCESS)
 }

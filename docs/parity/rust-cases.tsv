@@ -2,7 +2,7 @@ case	requirements
 tests/choices.rs#branches_read_the_same_state_and_all_roots_enter_the_symbolic_base_case	T14,T31,T48
 tests/choices.rs#emits_both_roots_and_every_labeled_transition	T14,T31,T48
 tests/choices.rs#invalid_roots_and_branches_do_not_publish_a_partial_graph	T14,T31,T48
-tests/choices.rs#refinement_checks_initial_membership_even_for_reachable_states	T14,T31,T48
+tests/choices.rs#refinement_checks_initial_membership_even_for_reachable_states	T14,T22,T31,T48
 tests/choices.rs#the_second_root_counts_for_safety_and_progress	T14,T31,T48
 tests/cli.rs#assignments_in_one_action_read_the_same_state	T14
 tests/cli.rs#bend_parallel_evaluator_matches_sequential_confluence	B35
@@ -40,6 +40,8 @@ tests/counterexamples.rs#try_small_orders_before_solving_the_large_order_price	P
 tests/dependent_equality.rs#a_missing_link_never_moves_a_record_to_an_unrelated_key	B14,R05
 tests/dependent_equality.rs#a_search_can_join_computed_indices_at_a_common_key	B14,R05
 tests/dependent_equality.rs#move_a_record_and_its_proof_together	B14,L07,R05
+tests/editor.rs#formatting_preserves_indentation_comments_and_proof_meaning	U04,U08
+tests/editor.rs#json_keeps_statuses_and_original_locations	U04,U08
 tests/function_laws.rs#the_counterexample_names_both_the_callback_and_its_inputs	U07
 tests/generic_matches.rs#check_the_body_of_a_generic_function_even_without_a_caller	B09,L18,R07
 tests/generic_matches.rs#counterexamples_respect_types_even_without_a_constructor_call	B09,L18,R07

@@ -3,7 +3,8 @@
 mod arithmetic;
 mod bounded;
 mod declarations;
-pub(crate) use declarations::LawReport;
+mod report;
+pub(crate) use report::LawReport;
 mod elaborate;
 mod intervals;
 mod irrational;

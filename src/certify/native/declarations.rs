@@ -22,52 +22,7 @@ fn signature(text: &str) -> Result<(&str, Vec<&str>, &str)> {
     ))
 }
 
-#[derive(Default)]
-pub(crate) struct LawReport {
-    pub verified: usize,
-    pub unverified: usize,
-    pub disproved: usize,
-    pub details: Vec<String>,
-}
-
-struct Reporter<'a> {
-    report: LawReport,
-    locate: &'a dyn Fn(String) -> String,
-}
-
-impl Reporter<'_> {
-    fn record(
-        &mut self,
-        id: &str,
-        line: usize,
-        outcome: std::result::Result<(), proof::ProofFailure>,
-    ) {
-        use proof::ProofFailure::*;
-        let report = &mut self.report;
-        let (status, reason) = match outcome {
-            Ok(()) => {
-                report.verified += 1;
-                report.details.push(format!("verified {id}"));
-                return;
-            }
-            Err(Unverified(reason)) => {
-                report.unverified += 1;
-                ("unverified", reason)
-            }
-            Err(Disproved(reason)) => {
-                report.disproved += 1;
-                ("disproved", reason)
-            }
-        };
-        let diagnostic = if reason.starts_with("line ") {
-            reason
-        } else {
-            format!("line {line}: {reason}")
-        };
-        let located = (self.locate)(diagnostic);
-        report.details.push(format!("{status} {id}\n  {located}"));
-    }
-}
+use super::report::{LawReport, Reporter};
 
 impl Checker {
     fn new(show: bool, options: &super::super::TheoryOptions) -> Self {
@@ -96,7 +51,7 @@ impl Checker {
         lines: &[Line<'_>],
         show: bool,
         options: &super::super::TheoryOptions,
-        locate: &dyn Fn(String) -> String,
+        locate: &dyn Fn(usize) -> crate::imports::SourceLine,
     ) -> Result<LawReport> {
         let mut checker = Self::new(show, options);
         let mut reporter = Reporter {
@@ -104,7 +59,7 @@ impl Checker {
             locate,
         };
         checker.declarations(lines, Some(&mut reporter))?;
-        if reporter.report.details.is_empty() {
+        if reporter.report.laws.is_empty() {
             return Err("add a law to check".into());
         }
         // Never expose a partial checker to an exporter.
@@ -144,8 +99,7 @@ impl Checker {
                     // Only law() can publish a fact, after all its goals close.
                     let outcome = self.law(id, body);
                     if let Some(reporter) = &mut reporter {
-                        reporter.record(id, header.number, outcome);
-                        reporter.report.details.append(&mut self.trace);
+                        reporter.record(id, header.number, outcome, std::mem::take(&mut self.trace));
                         self.searches.clear();
                         Ok(())
                     } else {

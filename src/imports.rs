@@ -9,6 +9,32 @@ pub(crate) enum Kind {
     Theory,
 }
 
+pub(crate) struct SourceLine {
+    pub file: Option<String>,
+    pub line: usize,
+}
+
+impl SourceLine {
+    pub fn local(line: usize) -> Self {
+        Self { file: None, line }
+    }
+
+    pub fn split_diagnostic(message: &str) -> Option<(usize, &str)> {
+        let rest = message.strip_prefix("line ")?;
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        Some((rest[..digits].parse().ok()?, &rest[digits..]))
+    }
+
+    pub fn diagnostic(&self, message: &str) -> String {
+        let prefix = self
+            .file
+            .as_ref()
+            .map(|name| format!("{name}: "))
+            .unwrap_or_default();
+        format!("{prefix}line {}{message}", self.line)
+    }
+}
+
 pub(crate) fn with_source<T>(
     path: &Path,
     kind: Kind,
@@ -20,7 +46,7 @@ pub(crate) fn with_source<T>(
 pub(crate) fn with_locations<T>(
     path: &Path,
     kind: Kind,
-    check: impl FnOnce(&str, &dyn Fn(String) -> String) -> Result<T, String>,
+    check: impl FnOnce(&str, &dyn Fn(usize) -> SourceLine) -> Result<T, String>,
 ) -> Result<T, String> {
     let canonical = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let root_dir = canonical
@@ -73,32 +99,23 @@ pub(crate) fn with_locations<T>(
         combined.push_str(text);
         combined.push('\n');
     }
-    let locate = |error: String| {
-        let Some(rest) = error.strip_prefix("line ") else {
-            return error;
-        };
-        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-        let Ok(line_no) = rest[..digits].parse::<usize>() else {
-            return error;
-        };
-        let message = &rest[digits..];
-        if line_no == 1 {
-            return format!("line {header_orig_line}{message}");
+    let locate = |line: usize| {
+        if line == 1 {
+            return SourceLine::local(header_orig_line);
         }
-        let Some(index) = line_no.checked_sub(2) else {
-            return error;
+        let Some((file, original, _)) = line.checked_sub(2).and_then(|i| body_lines.get(i)) else {
+            return SourceLine::local(line);
         };
-        let Some((file, original, _)) = body_lines.get(index) else {
-            return error;
-        };
-        let source = &imported_files[*file];
-        if source == &canonical {
-            format!("line {original}{message}")
-        } else {
-            format!("{}: line {original}{message}", source.display())
+        let path = &imported_files[*file];
+        SourceLine {
+            file: (path != &canonical).then(|| path.display().to_string()),
+            line: *original,
         }
     };
-    check(&combined, &locate).map_err(locate)
+    check(&combined, &locate).map_err(|error| match SourceLine::split_diagnostic(&error) {
+        Some((line, message)) => locate(line).diagnostic(message),
+        None => error,
+    })
 }
 
 struct Collector {
@@ -344,12 +361,7 @@ impl Collector {
         )
     }
 
-    fn suggest_import_path(
-        &self,
-        rel: &str,
-        base_dir: &Path,
-        importer: &Path,
-    ) -> Option<String> {
+    fn suggest_import_path(&self, rel: &str, base_dir: &Path, importer: &Path) -> Option<String> {
         if rel == "."
             || rel == ".."
             || rel.ends_with('/')
@@ -381,11 +393,9 @@ impl Collector {
             }
         }
         if !rel.ends_with(".bean") {
-            if let Some(suggestion) = self.valid_suggestion(
-                &search_dir.join(format!("{rel}.bean")),
-                base_dir,
-                importer,
-            ) {
+            if let Some(suggestion) =
+                self.valid_suggestion(&search_dir.join(format!("{rel}.bean")), base_dir, importer)
+            {
                 return Some(suggestion);
             }
         }

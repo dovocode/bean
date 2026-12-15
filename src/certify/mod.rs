@@ -687,7 +687,7 @@ pub fn report(
     source: &str,
     show: bool,
     options: &TheoryOptions,
-    locate: &dyn Fn(String) -> String,
+    locate: &dyn Fn(usize) -> crate::imports::SourceLine,
 ) -> Result<native::LawReport, String> {
     let mut input = lines(source);
     input.next().ok_or("missing theory")?.after(0, "theory ")?;
