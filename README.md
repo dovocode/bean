@@ -2221,7 +2221,7 @@ echo '2 3 4' | cargo run -- gpu examples/batch.bean reduce product
 
 The first command prints `4 6 8`. The second prints `24`. A reduction combines adjacent pairs and carries an unmatched value forward. For operations that depend on order this can give a different result from a left-to-right fold.
 
-Bean checks the calls on the CPU, dispatches the shader, then compares results before printing them. The device name appears on stderr. OpenCL looks for a GPU first, then tries the default device, which may be a CPU. `llvmpipe` means Mesa ran the shader in software. This comparison checks the supplied inputs only. EGL accepts up to 4,194,240 values. OpenCL limits depend on device memory and the 32-bit input count.
+Bean checks the calls on the CPU and rejects signed 32-bit overflow in intermediate results, including conditions. It then dispatches the shader and compares results before printing them. The device name appears on stderr. OpenCL looks for a GPU first, then tries the default device, which may be a CPU. `llvmpipe` means Mesa ran the shader in software. This comparison checks the supplied inputs only. EGL accepts up to 4,194,240 values. OpenCL limits depend on device memory and the 32-bit input count.
 
 For another platform or a WebGPU application, run `bean emit wgsl examples/batch.bean`. This writes shader source without opening a graphics device. Running that source outside Bean skips the CPU checks.
 

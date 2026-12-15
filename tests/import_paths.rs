@@ -802,3 +802,18 @@ fn moving_a_project_rechecks_definitions_and_rejects_an_unchecked_dependency() {
         );
     }
 }
+
+#[test]
+fn import_directories_must_use_the_same_case_on_every_platform() {
+    let dir = TempDir::new("import-case");
+    dir.write("shared/items.bean", "theory Items\n  law valid\n    then True\n    solve\n");
+    for (name, valid) in [("Shared", false), ("shared", true)] {
+        let main = dir.write("main.bean", &format!("theory Main\n  import \"{name}/items.bean\"\n"));
+        let out = run_bean("verdict", &main, &[]);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.success(), valid, "{err}");
+        if !valid {
+            assert!(err.contains("cannot find import"), "{err}");
+        }
+    }
+}

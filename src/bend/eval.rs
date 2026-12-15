@@ -114,8 +114,29 @@ type CallObserver<'a> = dyn Fn(&Arc<Expr>, &[Value]) + Sync + 'a;
 
 enum EvalMode<'a> {
     Execute,
+    Shader,
     Replay,
     Sample { calls: AtomicUsize, observe: Option<&'a CallObserver<'a>> },
+}
+
+// A shader may overflow in a branch condition even when its output fits.
+// Check the selected path before handing any signed arithmetic to a driver.
+pub(super) fn eval_shader(program: &Program, expr: &Expr) -> Result<Value, String> {
+    let ctx = EvalCtx {
+        program,
+        parallel_tasks: AtomicUsize::new(0),
+        mode: EvalMode::Shader,
+    };
+    eval_expr(&ctx, expr, &HashMap::new(), None, 0)
+}
+
+fn checked_value(ctx: &EvalCtx<'_>, value: Value) -> Result<Value, String> {
+    if let (EvalMode::Shader, Value::Int(n)) = (&ctx.mode, &value) {
+        if i32::try_from(*n).is_err() {
+            return Err(format!("result {n} is outside GPU's signed 32-bit range"));
+        }
+    }
+    Ok(value)
 }
 
 #[derive(Clone, Copy)]
@@ -278,15 +299,21 @@ fn eval_expr(
             {
                 return Err("cannot compare callbacks by sampling".into());
             }
-            eval_binop(*op, lv, rv)
+            if matches!(ctx.mode, EvalMode::Shader)
+                && matches!(op, BinOp::Div | BinOp::Mod)
+                && lv == Value::Int(i64::from(i32::MIN)) && rv == Value::Int(-1)
+            {
+                return Err("division is outside GPU's signed 32-bit range".into());
+            }
+            checked_value(ctx, eval_binop(*op, lv, rv)?)
         }
         Expr::UnOp(op, a) => {
             let v = eval_expr(ctx, a, env, bend_frame, par_depth)?;
             match (op, v) {
-                (UnOp::Neg, Value::Int(n)) => n
-                    .checked_neg()
-                    .map(Value::Int)
-                    .ok_or_else(|| "integer overflow in negation".to_string()),
+                (UnOp::Neg, Value::Int(n)) => {
+                    let result = n.checked_neg().ok_or("integer overflow in negation")?;
+                    checked_value(ctx, Value::Int(result))
+                }
                 (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
                 _ => Err("type error in unary operator".to_string()),
             }

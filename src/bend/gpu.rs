@@ -1,4 +1,4 @@
-use super::eval::{eval_parallel, Value};
+use super::eval::{eval_shader, Value};
 use crate::lean::{
     ast::{Expr, Program, Template, Type},
     codegen,
@@ -69,7 +69,7 @@ fn reference(
     let call = |items: &[i32]| {
         let args = items.iter().map(|&n| Expr::Int(i64::from(n))).collect();
         let expr = Expr::Call { func_idx, args, type_args: Vec::new() };
-        let Value::Int(n) = eval_parallel(program, &expr, &Default::default())?.value else {
+        let Value::Int(n) = eval_shader(program, &expr)? else {
             return Err("GPU requires an integer result".to_string());
         };
         i32::try_from(n).map_err(|_| format!("result {n} is outside GPU's signed 32-bit range"))

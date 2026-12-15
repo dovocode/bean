@@ -229,7 +229,7 @@ impl Collector {
                     ));
                 }
                 let target = base_dir.join(rel);
-                let target_canon = match fs::canonicalize(&target) {
+                let target_canon = match canonical_import(base_dir, Path::new(rel)) {
                     Ok(canon) => canon,
                     Err(err) => {
                         return Err(self.missing_or_unreadable_error(
@@ -439,6 +439,29 @@ impl Collector {
         }
         relative_import_path(base_dir, &canon)
     }
+}
+
+// A case-insensitive volume can resolve an import that fails on Linux.
+// Check each written component before following symlinks to its destination.
+fn canonical_import(base: &Path, relative: &Path) -> std::io::Result<PathBuf> {
+    let target = fs::canonicalize(base.join(relative))?;
+    let mut parent = base.to_path_buf();
+    for component in relative.components() {
+        if let Component::Normal(wanted) = component {
+            let mut found = false;
+            for entry in fs::read_dir(&parent)? {
+                if entry?.file_name() == wanted {
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                return Err(ErrorKind::NotFound.into());
+            }
+        }
+        parent.push(component);
+    }
+    Ok(target)
 }
 
 fn format_chain(chain: &[(PathBuf, usize)]) -> String {

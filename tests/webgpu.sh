@@ -49,10 +49,10 @@ for value in 0 50000; do
   test ! -s "$work/out"
   if [[ "$value" == 0 ]]; then
     grep -Fq 'requires n is greater than 0' "$work/err"
-    if grep -Eq 'OpenGL ES:|OpenCL:' "$work/err"; then exit 1; fi
   else
-    grep -Fq 'GPU result differs' "$work/err"
+    grep -Fq "result 2500000000 is outside GPU's signed 32-bit range" "$work/err"
   fi
+  if grep -Eq 'OpenGL ES:|OpenCL:' "$work/err"; then exit 1; fi
 done
 
 # Pair order matters for subtraction. The last element survives two passes.
