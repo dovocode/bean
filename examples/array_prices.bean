@@ -1,0 +1,22 @@
+program Price updates
+  import "../lib/array.bean"
+
+  fn prices() -> Cells<Int>
+    array_put(array_fill(3, 5), 0, 7)
+
+  fn adjust(index: Int) -> Int
+    let original = prices()
+    let moved = array_swap(original, 0, 2)
+    let doubled = array_map(x => x * 2, moved)
+    array_get(doubled, index)
+
+  fn change_one_price(row: Int, column: Int) -> Int
+    let original = array_fill(2, prices())
+    let updated = array_update(original, 1, items => array_update(items, 0, old => old + 10))
+    array_get(array_get(updated, row), column)
+
+  fn change_two_prices(reverse: Bool) -> Cells<Int>
+    if reverse
+      array_put(array_put(prices(), 2, 11), 0, 9)
+    else
+      array_put(array_put(prices(), 0, 9), 2, 11)

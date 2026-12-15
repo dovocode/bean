@@ -1,0 +1,54 @@
+program Persistent arrays
+  # The last cell stores the value returned for an index outside the array.
+  enum Cells<T>
+    empty_cells(fallback: T)
+    cell(item: T, rest: Cells<T>)
+
+  fn array_fill<T>(size: Int, value: T) -> Cells<T>
+    decreases size
+    if size <= 0 then empty_cells(value) else cell(value, array_fill(size - 1, value))
+
+  fn array_width(depth: Int) -> Int
+    decreases depth
+    if depth <= 0 then 1 else 2 * array_width(depth - 1)
+
+  fn array_at_depth<T>(depth: Int, value: T) -> Cells<T>
+    array_fill(array_width(depth), value)
+
+  fn array_length<T>(items: Cells<T>) -> Int
+    match items
+      empty_cells(_) => 0
+      cell(_, rest) => 1 + array_length(rest)
+
+  fn array_get<T>(items: Cells<T>, index: Int) -> T
+    match items
+      empty_cells(fallback) => fallback
+      cell(item, rest) => if index == 0 then item else array_get(rest, if index < 0 then index else index - 1)
+
+  fn array_put<T>(items: Cells<T>, index: Int, value: T) -> Cells<T>
+    match items
+      empty_cells(_) => items
+      cell(item, rest) => if index < 0 then items else if index == 0 then cell(value, rest) else cell(item, array_put(rest, index - 1, value))
+
+  fn array_swap<T>(items: Cells<T>, a: Int, b: Int) -> Cells<T>
+    let size = array_length(items)
+    if a < 0 or a >= size or b < 0 or b >= size
+      items
+    else
+      let first = array_put(items, a, array_get(items, b))
+      array_put(first, b, array_get(items, a))
+
+  fn array_map<A, B>(transform: fn(A) -> B, items: Cells<A>) -> Cells<B>
+    match items
+      empty_cells(fallback) => empty_cells(transform(fallback))
+      cell(item, rest) => cell(transform(item), array_map(transform, rest))
+
+  law mapping_keeps_length<A, B> (for any transform: fn(A) -> B, items: Cells<A>)
+    array_length(array_map(transform, items)) == array_length(items)
+    prove by induction on items
+
+  fn array_update<T>(items: Cells<T>, index: Int, change: fn(T) -> T) -> Cells<T>
+    if index < 0 or index >= array_length(items)
+      items
+    else
+      array_put(items, index, change(array_get(items, index)))

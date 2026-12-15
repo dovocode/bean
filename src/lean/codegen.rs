@@ -1508,18 +1508,14 @@ fn emit_go_expr(
                 .collect();
             format!("New{cname}{targs_str}({})", rendered.join(", "))
         }
-        Expr::Call { func_idx, args, .. } => {
+        Expr::Call { func_idx, args, type_args } => {
             let func = &program.functions[*func_idx];
             let fname = go_function(func);
             let rendered: Vec<String> = args
                 .iter()
                 .zip(&func.params)
                 .map(|(a, (_, pty))| {
-                    let pt = if func.type_params.is_empty() {
-                        go_ty(program, *pty)
-                    } else {
-                        String::new()
-                    };
+                    let pt = go_ty_subst(program, *pty, &func.type_params, type_args);
                     emit_go_expr(program, a, bend_ctx, &pt, in_generic)
                 })
                 .collect();

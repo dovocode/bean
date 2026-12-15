@@ -18,6 +18,7 @@ run_comparison bash tests/reference/compare_proofs.sh
 run_comparison bash tests/generated.sh
 run_comparison bash tests/ownership.sh
 run_comparison bash tests/numeric.sh
+run_comparison bash tests/arrays.sh
 run_comparison bash tests/result_helpers.sh
 run_comparison bash tests/receipt_text.sh
 run_comparison node tests/editor.mjs

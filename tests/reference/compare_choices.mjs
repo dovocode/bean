@@ -1,7 +1,7 @@
 // G11, T31, T36, T48. Compare every explicit edge, including parallel self-loops.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -148,6 +148,73 @@ function fifoState(label) {
   const fields = ["jobs len = " + jobs.length];
   for (let i = 0; i < 3; i++) fields.push("jobs slot " + i + " = " + (jobs[i] ?? "normal"));
   return [...fields, "accepting = " + accepting, "last served = " + last].join(", ");
+}
+
+// Translate each source from scratch. PlusCal inserts an extra stutter only
+// after both processes reach Done. Bean adds temporal stutters implicitly.
+function compareCheckout(expected) {
+  const actions = {Pay: "customer pay", Leave: "customer leave", CheckPayment: "cashier check payment",
+    Email: "cashier email", PrintReceipt: "cashier print", Terminating: "done"};
+  const positions = {Pay: 1, Leave: 2, CheckPayment: 1, Email: 2, PrintReceipt: 3, Done: 0};
+  function state(label) {
+    const [, customer, cashier] = label.match(/pc = <<"([a-zA-Z]+)", "([a-zA-Z]+)">>/);
+    const [, paid] = label.match(/paid = (\d+)/);
+    const [, waiting] = label.match(/waiting = (\d+)/);
+    return `customer position = ${positions[customer]}, cashier position = ${positions[cashier]}, waiting = ${waiting}, paid = ${paid}`;
+  }
+  const done = "customer position = 0, cashier position = 0, waiting = 0, paid = 1";
+  for (const name of ["Checkout", "CheckoutBraces"]) {
+    copyFileSync("tests/reference/" + name + ".tla", join(work, name + ".tla"));
+    run("java", "-cp", resolve(jar), "pcal.trans", name + ".tla");
+    assert.match(readFileSync(join(work, name + ".cfg"), "utf8"), /^SPECIFICATION Spec$/m);
+    const checked = run("java", "-cp", resolve(jar), "tlc2.TLC", "-workers", "1", "-metadir", name + "-states",
+      "-dump", "dot,actionlabels", name + ".dot", name);
+    const stale = /has changed since its last translation/;
+    assert.doesNotMatch(checked, stale);
+    const rows = graph(readFileSync(join(work, name + ".dot"), "utf8"), state, key => actions[key]);
+    assert.deepEqual(rows, [...expected, done + " | done | " + done].sort(), name);
+    // SANY only warns about a stale translation. The old graph still passes TLC.
+    const translated = readFileSync(join(work, name + ".tla"), "utf8");
+    write(name + ".tla", translated.replace("paid := 1", "paid := 0"));
+    assert.match(run("java", "-cp", resolve(jar), "tla2sany.SANY", name + ".tla"), stale);
+  }
+  const labels = `----------------------------- MODULE Labels -----------------------------
+EXTENDS Integers
+(* --algorithm Labels
+variable count = 0;
+begin
+  while count < 2 do
+    count := count + 1;
+  end while;
+end algorithm; *)
+===========================================================================`;
+  write("Labels.tla", labels);
+  const translate = (...options) => run("java", "-cp", resolve(jar), "pcal.trans",
+    "-label", "-termination", ...options, "Labels.tla");
+  translate("-nocfg");
+  assert(!existsSync(join(work, "Labels.cfg")));
+  const first = readFileSync(join(work, "Labels.tla"), "utf8");
+  assert.match(first, /Lbl_1 ==/);
+  assert.match(first, /Termination == <>\(pc = "Done"\)/);
+  write("Labels.tla", labels);
+  translate();
+  assert.equal(first, readFileSync(join(work, "Labels.tla"), "utf8"));
+  assert.match(readFileSync(join(work, "Labels.cfg"), "utf8"), /^PROPERTY Termination$/m);
+  run("java", "-cp", resolve(jar), "tlc2.TLC", "-workers", "1", "-metadir", "label-states", "Labels");
+}
+
+function comparePrices() {
+  copyFileSync("tests/reference/Prices.tla", join(work, "Prices.tla"));
+  write("Prices.cfg", "INIT Init\nNEXT Next\nINVARIANT Check\n");
+  const tlc = run("java", "-cp", resolve(jar), "tlc2.TLC", "-workers", "1",
+    "-metadir", "prices-states", "Prices");
+  const readPrice = expr => run(bean, "run", resolve("examples/array_prices.bean"), expr).split(" ")[0];
+  assert.equal(readPrice("change_two_prices(true) == change_two_prices(false)"), "true");
+  assert.equal(readPrice("change_two_prices(true) == prices()"), "false");
+  const prices = ["change_one_price(1, 0)", "change_one_price(0, 0)", "change_one_price(1, 1)",
+    ...[0, 1, 2].map(i => `array_get(change_two_prices(false), ${i})`)].map(readPrice);
+  assert.equal(tlc.match(/^<<.+>>$/m)?.[0], "<<" + prices.join(", ") + ">>");
+  console.log("Nested price changes and both update orders agreed with TLC.");
 }
 
 // Removing fairness changes the allowed runs, leaving the explicit edges
@@ -301,10 +368,24 @@ for (const state of pending) {
   }
 }`);
 
-  for (const name of ["choices", "fruit_bags", "solved/fifo_broker", "two_phase_commit", "raft_election"]) {
+  for (const name of ["choices", "checkout_process", "atomic_counter", "fruit_bags", "solved/fifo_broker", "two_phase_commit", "raft_election"]) {
     const source = resolve("examples", name + ".bean");
     const expected = graph(run(bean, "check", source, "--graph"));
     if (name === "choices") assert.deepEqual(expected, tlc);
+    if (name === "checkout_process") compareCheckout(expected);
+    if (name === "atomic_counter") {
+      for (const file of ["TwoWriters.tla", "Writer.tla", "TwoWriters.cfg"]) {
+        copyFileSync("tests/reference/" + file, join(work, file));
+      }
+      run("java", "-cp", resolve(jar), "tlc2.TLC", "-workers", "1", "-metadir", "writers-states",
+        "-dump", "dot,actionlabels", "writers.dot", "TwoWriters");
+      const state = label => {
+        const values = Object.fromEntries([...label.matchAll(/(\w+) = (-?\d+)/g)].map(([, k, v]) => [k, v]));
+        return `first position = ${values.first}, second position = ${values.second}, total = ${values.total}, first saw = ${values.a}, second saw = ${values.b}`;
+      };
+      assert.deepEqual(graph(readFileSync(join(work, "writers.dot"), "utf8"), state,
+        key => key.toLowerCase() + " add"), expected);
+    }
     if (name === "fruit_bags") distributed("FruitBags", [], {
       Pick: ["pick", 0], PickAgain: ["pick again", 0], Pack: ["pack", 0],
       SortFruit: ["sort", 0], Repack: ["repack", 0],
@@ -331,6 +412,7 @@ for (const state of pending) {
     const roots = expected.filter(row => row.startsWith("start ")).length;
     console.log(name, "passed in TLC, Bean, Rust, Go and TypeScript.", roots, roots === 1 ? "root," : "roots,", expected.length - roots, "labeled edges.");
   }
+  comparePrices();
   checkSymmetry();
   // Weaken just the TypeScript input. This keeps both states and every unlabeled edge.
   const source = readFileSync("examples/choices.bean", "utf8");
