@@ -5,6 +5,8 @@ set -euo pipefail
 export CARGO_NET_OFFLINE=true
 cargo check --locked --all-targets
 cargo test --locked --quiet
+node tests/evidence.mjs test
+node tests/evidence.mjs list | diff -u docs/parity/rust-cases.tsv -
 bash tests/certified.sh
 bash tests/reference/compare_proofs.sh
 bash tests/generated.sh

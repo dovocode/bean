@@ -125,7 +125,7 @@ for (const state of pending) {
     check("Go", run("go", "run", "-race", "."), expected);
     check("TypeScript", typescript(source), expected);
     const roots = expected.filter(row => row.startsWith("start ")).length;
-    console.log(name, "passed in Bean, Rust, Go and TypeScript.", roots, "roots,", expected.length - roots, "labeled edges.");
+    console.log(name, "passed in Bean, Rust, Go and TypeScript.", roots, roots === 1 ? "root," : "roots,", expected.length - roots, "labeled edges.");
   }
   // Weaken just the TypeScript input. This keeps both states and every unlabeled edge.
   const source = readFileSync("examples/choices.bean", "utf8");
