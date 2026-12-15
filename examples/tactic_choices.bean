@@ -1,0 +1,67 @@
+theory Tactic Choices
+
+  # An attempt under "first that applies" may leave goals for later steps.
+  # The first attempt splits the claim and proves its left part. Its last
+  # step fails, so Bean restores the whole claim before the next attempt.
+  law paid_and_packed
+    for any paid: Prop
+    for any packed: Prop
+    given payment: paid
+    given packing: packed
+    then paid and packed
+    first that applies
+      try
+        both
+        use payment
+        use payment
+      try
+        both
+        use payment
+    use packing
+
+  # "if possible" runs its steps or leaves the goal as it was.
+  law either_receipt
+    for any printed: Prop
+    for any emailed: Prop
+    given email: emailed
+    then printed or emailed
+    if possible
+      left
+      assumption
+    right
+    assumption
+
+  # Choices nest. A failure inside the first attempt restores the goal
+  # of the enclosing choice, not only of the inner one.
+  tactic settle evidence
+    first that applies
+      try
+        left
+        first that works
+          try
+            use $evidence
+      try
+        right
+        if possible
+          use $evidence
+
+  law refund_or_credit
+    for any refunded: Prop
+    for any credited: Prop
+    given credit: credited
+    then refunded or credited
+    using settle credit
+
+  # Every goal makes its own choice.
+  law stock_and_price
+    for any stocked: Prop
+    for any count: Nat
+    given stock: stocked
+    then stocked and count is at most count + 1
+    both
+    all goals
+      first that applies
+        try
+          use stock
+        try
+          arithmetic

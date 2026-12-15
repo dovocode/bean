@@ -229,6 +229,57 @@ fn step(line: &Line<'_>, rest: &[Line<'_>]) -> Result<String> {
     })
 }
 
+fn choice(line: &Line<'_>, body: &[Line<'_>]) -> Result<String> {
+    if line.text == "if possible" {
+        return Ok(format!("try ({})", goal_by_goal(body)?));
+    }
+    let mut choices = vec![];
+    for attempt in crate::certify::tactics::attempts(body, line.indent + 2)? {
+        let steps = goal_by_goal(attempt)?;
+        choices.push(if line.text == "first that works" {
+            format!("solve [{steps}]")
+        } else {
+            steps
+        });
+    }
+    Ok(format!("first [{}]", choices.join(" | ")))
+}
+
+// An attempt that may leave goals has to act like Bean's steps: each step
+// takes the first open goal. Ltac's "a; b" would run b on every goal of a.
+fn goal_by_goal(mut lines: &[Line<'_>]) -> Result<String> {
+    let mut proof = String::new();
+    while let Some((line, rest)) = lines.split_first() {
+        let end = rest
+            .iter()
+            .position(|l| l.indent <= line.indent)
+            .unwrap_or(rest.len());
+        let (body, next) = rest.split_at(end);
+        lines = next;
+        let tactic = match line.text {
+            "all goals" => {
+                let every = format!("({})", goal_by_goal(body)?);
+                if !proof.is_empty() {
+                    proof.push_str("; ");
+                }
+                proof.push_str(&every);
+                continue;
+            }
+            "first that works" | "first that applies" | "if possible" => choice(line, body)?,
+            _ if !body.is_empty() => {
+                return Err("Rocq export needs separate steps for nested proof blocks".into())
+            }
+            _ => step(line, rest).map_err(|why| format!("line {}: {why}", line.number))?,
+        };
+        if proof.is_empty() {
+            write!(proof, "({tactic})").unwrap();
+        } else {
+            write!(proof, "; [({tactic}) | idtac ..]").unwrap();
+        }
+    }
+    Ok(proof)
+}
+
 // A case or intermediate proof gets its own focus, so "all goals"
 // cannot consume the next case or the enclosing proof's remaining goals.
 fn proof_steps(mut lines: &[Line<'_>], inline: bool) -> Result<String> {
@@ -242,16 +293,14 @@ fn proof_steps(mut lines: &[Line<'_>], inline: bool) -> Result<String> {
         lines = next;
         let tactic = match line.text {
             "all goals" => format!("all: ({})", proof_steps(body, true)?),
-            "first that works" => {
-                let mut choices = vec![];
-                for attempt in crate::certify::tactics::attempts(body, line.indent + 2)? {
-                    choices.push(format!("solve [{}]", proof_steps(attempt, true)?));
-                }
-                format!("first [{}]", choices.join(" | "))
-            }
+            "first that works" | "first that applies" | "if possible" => choice(line, body)?,
             _ => step(line, rest).map_err(|why| format!("line {}: {why}", line.number))?,
         };
-        let nested = !body.is_empty() && !matches!(line.text, "all goals" | "first that works");
+        let nested = !body.is_empty()
+            && !matches!(
+                line.text,
+                "all goals" | "first that works" | "first that applies" | "if possible"
+            );
         if inline {
             if nested {
                 return Err("Rocq export needs separate steps for nested proof blocks".into());

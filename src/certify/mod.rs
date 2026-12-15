@@ -385,7 +385,10 @@ impl<'a> Line<'a> {
 }
 
 fn starts_proof_block(text: &str) -> bool {
-    matches!(text, "all goals" | "search" | "first that works" | "try")
+    matches!(
+        text,
+        "all goals" | "search" | "first that works" | "first that applies" | "if possible" | "try"
+    )
         || ["case ", "have ", "suffices "]
             .iter()
             .any(|prefix| text.starts_with(prefix))

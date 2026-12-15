@@ -376,17 +376,25 @@ fn steps(
                     line.number
                 ));
             }
-            if text == "first that works" {
+            if matches!(text, "first that works" | "first that applies") {
                 lean.push_str(&format!("\n{spaces}first"));
                 for proof in super::tactics::attempts(&rest[..end], indent + 2)? {
-                    lean.push_str(&format!("\n{spaces}|"));
-                    steps(lean, proof, indent + 4, show)?;
-                    lean.push_str(&format!("\n{spaces}    done"));
+                    if text == "first that works" {
+                        lean.push_str(&format!("\n{spaces}|"));
+                        steps(lean, proof, indent + 4, show)?;
+                        lean.push_str(&format!("\n{spaces}    done"));
+                    } else {
+                        // Later steps of an attempt must not reach goals outside it.
+                        lean.push_str(&format!("\n{spaces}| focus"));
+                        steps(lean, proof, indent + 4, show)?;
+                    }
                 }
                 lines = &rest[end..];
                 continue;
             } else if text == "try" {
-                return Err("use 'try' under 'first that works'".into());
+                return Err("use 'try' under 'first that works' or 'first that applies'".into());
+            } else if text == "if possible" {
+                lean.push_str(&format!("\n{spaces}try focus"));
             } else if text == "all goals" {
                 lean.push_str(&format!("\n{spaces}all_goals"));
             } else if let Some(names) = text.strip_prefix("case ") {

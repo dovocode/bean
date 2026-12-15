@@ -17,6 +17,22 @@ pub(in crate::certify) enum ProofFailure {
 
 type ProofResult<T> = std::result::Result<T, ProofFailure>;
 
+#[derive(Clone, Copy)]
+enum Completion {
+    ClosesGoal,
+    MayLeaveGoals,
+}
+
+impl Completion {
+    fn of_choice(header: &str) -> Option<Self> {
+        match header {
+            "first that works" => Some(Self::ClosesGoal),
+            "first that applies" => Some(Self::MayLeaveGoals),
+            _ => None,
+        }
+    }
+}
+
 impl From<String> for ProofFailure {
     fn from(reason: String) -> Self {
         Self::Unverified(reason)
@@ -161,7 +177,49 @@ impl Checker {
         Ok(())
     }
 
-    fn steps(&mut self, goal: Goal, mut lines: &[Line<'_>], indent: usize) -> ProofResult<()> {
+    fn steps(&mut self, goal: Goal, lines: &[Line<'_>], indent: usize) -> ProofResult<()> {
+        match self.run(goal, lines, indent)?.last() {
+            Some(open) => Err(format!("unsolved goals\n{}", open.describe()).into()),
+            None => Ok(()),
+        }
+    }
+
+    // Run one alternative on a copy of the goal. A failed attempt leaves no
+    // goal, trace line, recorded search or descent flag behind, even when
+    // its first steps succeeded.
+    fn attempt(
+        &mut self,
+        goal: &Goal,
+        proof: &[Line<'_>],
+        indent: usize,
+        completion: Completion,
+    ) -> ProofResult<std::result::Result<Vec<Goal>, String>> {
+        let trace = self.trace.len();
+        let searches = self.searches.len();
+        let descent = self.used_descent;
+        let result = self.run(goal.clone(), proof, indent).and_then(|open| {
+            match (completion, open.last()) {
+                (Completion::ClosesGoal, Some(left)) => {
+                    Err(format!("unsolved goals\n{}", left.describe()).into())
+                }
+                _ => Ok(open),
+            }
+        });
+        match result {
+            Ok(open) => Ok(Ok(open)),
+            // A refutation is checked against the original law, not this branch.
+            Err(e @ ProofFailure::Disproved(_)) => Err(e),
+            Err(ProofFailure::Unverified(why)) => {
+                self.trace.truncate(trace);
+                self.searches.truncate(searches);
+                self.used_descent = descent;
+                Ok(Err(why))
+            }
+        }
+    }
+
+    // Return the goals that the steps leave open, next goal last.
+    fn run(&mut self, goal: Goal, mut lines: &[Line<'_>], indent: usize) -> ProofResult<Vec<Goal>> {
         for (i, line) in lines.iter().enumerate().filter(|(_, l)| l.indent == indent) {
             if super::super::starts_proof_block(line.text)
                 && !lines.get(i + 1).is_some_and(|next| next.indent > indent)
@@ -204,33 +262,44 @@ impl Checker {
             } else if s == "search" {
                 self.search(g, line, &rest[..end])?;
                 lines = &rest[end..];
-            } else if s == "first that works" {
+            } else if let Some(completion) = Completion::of_choice(s) {
                 let attempts = super::super::tactics::attempts(&rest[..end], indent + 2)?;
-                let saved = self.trace.len();
-                let saved_searches = self.searches.len();
-                let saved_descent = self.used_descent;
                 let mut failures = Vec::new();
-                for proof in &attempts {
-                    match self.steps(g.clone(), proof, indent + 4) {
-                        Ok(()) => break,
-                        // A refutation is checked against the original law, not this branch.
-                        Err(e @ ProofFailure::Disproved(_)) => return Err(e),
-                        Err(ProofFailure::Unverified(e)) => {
-                            self.trace.truncate(saved);
-                            self.searches.truncate(saved_searches);
-                            self.used_descent = saved_descent;
-                            failures.push(e);
+                let mut chosen = None;
+                for proof in attempts {
+                    match self.attempt(&g, proof, indent + 4, completion)? {
+                        Ok(open) => {
+                            chosen = Some(open);
+                            break;
                         }
+                        Err(why) => failures.push(why),
                     }
                 }
-                if failures.len() == attempts.len() {
+                let Some(open) = chosen else {
+                    let outcome = match completion {
+                        Completion::ClosesGoal => "closed the goal",
+                        Completion::MayLeaveGoals => "applied to the goal",
+                    };
                     return Err(format!(
-                        "line {}: no attempt closed the goal\n{}",
+                        "line {}: no attempt {outcome}\n{}",
                         line.number,
                         failures.join("\n")
                     ).into());
+                };
+                pending.extend(open);
+                lines = &rest[end..];
+            } else if s == "if possible" {
+                match self.attempt(&g, &rest[..end], indent + 2, Completion::MayLeaveGoals)? {
+                    Ok(open) => pending.extend(open),
+                    Err(_) => pending.push(g),
                 }
                 lines = &rest[end..];
+            } else if s == "try" {
+                return Err(format!(
+                    "line {}: use 'try' under 'first that works' or 'first that applies'. \
+                     Use 'if possible' for optional steps",
+                    line.number
+                ).into());
             } else if s == "all goals" {
                 pending.push(g);
                 while let Some(goal) = pending.pop() {
@@ -292,10 +361,7 @@ impl Checker {
                 pending.extend(next.into_iter().rev());
             }
         }
-        if let Some(g) = pending.last() {
-            return Err(format!("unsolved goals\n{}", g.describe()).into());
-        }
-        Ok(())
+        Ok(pending)
     }
 
     fn search_failure(&self, law: &Term, reason: &str) -> ProofFailure {
