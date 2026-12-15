@@ -471,9 +471,10 @@ pub(super) fn compile(program: &Program, proofs: &[ProofTerm]) -> Result<Certifi
             lean.push_str(&steps);
         } else {
             lean.push_str(&Backend::Lean.direct_facts(program, proof)?);
-            // Closed examples can compute past grind's default unfolding limit.
+            // Well-founded calls can need their defining equations even with
+            // concrete inputs. Fall back to grind if evaluation leaves a goal.
             let reduce = if law.params.is_empty() && law.op == GoalOp::Eq {
-                "first | rfl | "
+                "first | rfl | (cbv <;> done) | "
             } else {
                 ""
             };

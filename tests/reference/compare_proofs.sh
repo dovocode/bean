@@ -146,6 +146,7 @@ test "$(grep -c '^Print Assumptions ' "$work/BeanBase.v")" = 82
 "$bean" emit rocq examples/result_helpers.bean > "$work/ResultHelpers.v"
 test "$(grep -c '^Print Assumptions ' "$work/ResultHelpers.v")" = 99
 "$bean" emit rocq examples/signed_division.bean > "$work/SignedDivision.v"
+"$bean" emit rocq examples/array_prices.bean > "$work/ArrayPrices.v"
 test "$(grep -c '^Print Assumptions ' "$work/SignedDivision.v")" = 10
 for source in examples/*.bean examples/plugins/*.bean; do
   if ! grep -q '^theory ' "$source"; then continue; fi
@@ -201,7 +202,7 @@ done
     fi
     test "$expected" -eq "$(grep -cx 'Closed under the global context' report)"
   done
-  rocq check -silent SignedDivision ResultHelpers BeanBase
+  rocq check -silent SignedDivision ResultHelpers BeanBase ArrayPrices
   check_witness SignedDivision.v 's/Z.quot /Z.div /' 'Cannot find witness' rocq compile -q
   check_witness theory_tickets.v 's/exists 34/exists 33/' \
     'No applicable tactic' rocq compile -q

@@ -55,6 +55,10 @@ check_lean "$work/ResultHelpers.lean"
 "$bean" emit lean examples/signed_division.bean > "$work/SignedDivision.lean"
 test "$(grep -c '^#print axioms ' "$work/SignedDivision.lean")" = 10
 check_lean "$work/SignedDivision.lean"
+"$bean" emit lean examples/array_prices.bean > "$work/ArrayPrices.lean"
+check_lean "$work/ArrayPrices.lean"
+sed 's/(f_price_at (5 : Int)) = (11 : Int)/(f_price_at (5 : Int)) = (12 : Int)/' "$work/ArrayPrices.lean" > "$work/WrongPrice.lean"
+reject '`grind` failed' lean "$work/WrongPrice.lean"
 sed 's/Int.tdiv /Int.ediv /' "$work/SignedDivision.lean" > "$work/WrongDivision.lean"
 reject '`grind` failed' lean "$work/WrongDivision.lean"
 # Include new examples automatically. Replay the saved proofs with no helper on PATH.
