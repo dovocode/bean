@@ -1,6 +1,6 @@
 # Bean full parity plan
 
-**Full parity is blocked.** Start with the [detailed work list and upstream file index](parity/README.md). The source baseline and the mapping from upstream behavior to tests are incomplete. The [comparison checklist](parity.md) records individual results. It cannot authorize a parity claim.
+**Full parity is blocked.** Start with the [detailed work list and upstream file index](parity/README.md). The mapping from upstream behavior to tests is incomplete. The [comparison checklist](parity.md) records individual results. It cannot authorize a parity claim.
 
 The goal is to let a team move a project from Lean 4, Rocq, Bend 2 or TLA+ to readable Bean, preserve what the project guarantees, and run Bean independently. **All four systems and all Bean requirements must pass on the same release candidate.** A subset can ship with a list of supported features. It cannot be called full parity.
 
@@ -33,7 +33,7 @@ Different syntax is acceptable. Keep separate entries for source compatibility, 
 
 ## 1. Make the baseline reproducible
 
-- [ ] Review and version the source, lockfile, examples, tests, scripts, workflows and docs. Exclude build products, caches and local credentials. At planning time `git ls-files` at `69c65e2` lists only `README.md`. A fresh checkout cannot yet reproduce this workspace.
+- [ ] Review and version the source, lockfile, examples, tests, scripts, workflows and docs. Exclude build products, caches and local credentials. The baseline is tracked from `5094b59`. Run [the clean checkout check](../tests/checkout.sh) on each candidate and review what it includes.
 - [ ] Record tool versions, source revisions, artifact hashes, OS, CPU and device details. Start with Lean 4.34.0, Rocq 9.2 with matching Stdlib, Bend 2.0.40 and TLA+ Tools v1.7.4 containing TLC 2.19. Pin the target compilers and library revisions too. Review newer releases as separate changes.
 - [ ] Run the offline and reference suites below from a fresh checkout. Save commands, exit codes, logs and expected failures against that exact revision. Record unavailable tools as blocked.
 

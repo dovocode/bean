@@ -586,6 +586,39 @@ Run `cargo run -- check tests/targets/inbox.bean`. The [inbox](tests/targets/inb
 
 The range says which job numbers are allowed. The capacity says how many jobs fit. A full inbox blocks a push. An empty inbox blocks a pop. An out-of-range constant is an error. If a computed number falls outside the range, Bean disables the whole action for that state. Inside an `if`, these checks apply when the branch runs. Use `never deadlocks` to catch states where every action is blocked.
 
+## Check every way a door can open
+
+Run `cargo run -- check examples/choices.bean --graph`. In [Door choices](examples/choices.bean), the door can start shut or open. When it is shut, the same action can either leave it shut or open it.
+
+```bean
+  enum Position: shut, open
+  door: Position = shut
+  also start with door = open
+
+  rule choose
+    when door is shut
+    then door = shut
+
+  or rule choose
+    when door is shut
+    then door = open
+```
+
+Each `also start with` overrides the declared defaults. Use commas to set more than one field. Identical starts count once. Try [Swap](examples/swap.bean) with `cargo run -- check examples/swap.bean --param size=3 --graph`, then use `cargo run -- prove examples/swap.bean` for every allowed size.
+
+Use `or rule` for another outcome of an earlier rule. Each branch reads the original state. A choice currently needs a plain rule without group bindings or fairness. Give fair actions distinct names to specify fairness for each action separately.
+
+The DOT graph marks each start with `initial=true`. It includes every explicit step, even when two actions have the same endpoints. It omits implicit temporal stuttering. A symmetry-reduced check shows the reduced graph. A failed check writes no graph.
+
+| Task | Rust | Go | TypeScript |
+| --- | --- | --- | --- |
+| List starting states | `State::starts()` | `Starts()` | `State.starts()` |
+| List enabled actions | `s.enabled_actions()` | `s.EnabledActions()` | `s.enabledActions()` |
+| Follow every outcome | `s.successors(name)` | `s.Successors(name)` | `s.successors(name)` |
+| Read the state as text | `s.snapshot()` | `s.Snapshot()` | `s.snapshot()` |
+
+Pass model parameters to the start functions in declaration order. Invalid parameters give an empty list. Disabled or unknown actions have no successors. The single-state `start` API remains available for models with one declared start. The single-result `step` API requires one branch per action name.
+
 ## Check progress over time
 
 Run `cargo run -- check examples/booking_window.bean`. [The model](examples/booking_window.bean) has three reachable states and three enabled transitions.
@@ -1168,7 +1201,11 @@ In the refund law, `using follow review transfer request` asks Bean to apply the
         assumption
 ```
 
-For a goal such as `paid or invited`, `using pick_side` tries to prove payment first. If that fails, it starts again with the original goal and tries the invitation. A choice succeeds only when it finishes the proof. You can also enter `using pick_side` in `bean interact`.
+For a goal such as `paid or invited`, `using pick_side` tries to prove payment first. If that fails, it starts again with the original goal and tries the invitation. Here `first that works` requires an attempt to finish the goal. You can also enter `using pick_side` in `bean interact`.
+
+In [Tactic choices](examples/tactic_choices.bean), `first that applies` accepts the first attempt that runs successfully. Later steps finish its remaining goals. Use `if possible` to try a block once. If a step fails, Bean restores the original goal and facts. A checked counterexample still fails the law.
+
+Run `cargo run -- verdict --all --show-proof examples/tactic_choices.bean`. In `paid_and_packed`, the first attempt uses the payment proof twice. The second attempt starts again with both parts of the claim and leaves packing for the final step.
 
 ### Teach Bean how to search
 
@@ -1237,7 +1274,11 @@ Use the process exit code in CI. These codes apply to `verdict --all` on a `theo
 | 2 | At least one law remains unverified and none was disproved. Check for exhausted budgets, missing helpers or invalid proof steps. |
 | 3 | Bean checked a counterexample to at least one law. Other laws may still be open. |
 
-Failed reports go to standard error. Only code 0 passes the check. The default `verdict` still stops at the first failure. Export requires every proof to pass.
+Failed text reports go to standard error. Only code 0 passes the check. The default `verdict` still stops at the first failure. Export requires every proof to pass.
+
+For editors, run `cargo run -- verdict --all --json examples/tactic_choices.bean`. Codes 0, 2 and 3 write one JSON object to standard output. Each law includes its name, status, file, original declaration line, failure reason or `null`, and an optional trace populated by `--show-proof`. Code 1 reports an error on standard error. A broken import names its importer and line. Follow the file chain to find an import cycle or fix a stale path.
+
+Use `cargo run -- format examples/tactic_choices.bean` to preview a small whitespace change. Bean removes trailing spaces and tabs, uses LF line endings and terminates the last line. It preserves comments, indentation on nonblank lines and line numbers. The source stays untouched. Add `--check` to fail when the file needs formatting. Formatting does not verify claims.
 
 For an open law, add explicit steps or give search more attempts. Once the proof passes, save the steps and replay them against the current theory without repeating the search.
 
@@ -2103,6 +2144,8 @@ Function proofs assume input refinements and `requires`. Call checks cover the d
 
 ## Run the tests
 
+Run `bash tests/checkout.sh` to build and test the current Git commit in a second checkout with an empty Cargo cache. See [linked test evidence](docs/parity/map.md#record-linked-rust-tests) for per-case results.
+
 Run `cargo test --offline` for the Rust and CLI suites. The CLI tests exercise theory checking, evaluation, type queries, population proofs and source exports with an empty `PATH`.
 
 Run `cargo test --offline --test cli equality_agrees` to compare 144 laws with every possible pattern of equality between `x`, `y`, `f x` and `f y`. Four distinct values suffice because each law observes only those four terms. The check fails if any law stays open or receives the wrong verdict.
@@ -2136,4 +2179,5 @@ bash tests/generated.sh
 bash tests/reference/compare_proofs.sh
 TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare.mjs
 TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_distributed.mjs
+TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.mjs
 ```

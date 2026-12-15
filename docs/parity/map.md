@@ -1,6 +1,6 @@
 # Bean parity map
 
-**Start at A01.** A second checkout must be able to reproduce the first one. At `69c65e2` only the README is tracked. Until the source, tests and tool versions are reproducible, a result from this workspace cannot establish release readiness.
+**Reproduce A01** with `bash tests/checkout.sh`. Commit `5094b59` added the missing baseline. The script clones the current commit without local object sharing, builds with an empty Cargo cache, runs the Rust suite and checks a new claim and a broken version with an empty `PATH`. It excludes uncommitted changes.
 
 The [270 requirements](README.md) describe what to check. The [dependency table](links.tsv) connects each ID to earlier work, a source and any local starting examples. These are proposed planning dependencies. Teams can investigate any branch now. Only [the release rules](../parity-plan.md) decide sign-off.
 
@@ -58,18 +58,26 @@ Search for **T48**. Its job is to preserve more than one initial state, more tha
 3. Use a fixture with initial states `a` and `b`. From `a`, action `choose` can reach either `a` or `b`. Action `stay` reaches `a`. From `b`, action `reset` reaches `a`. Expect two roots and four explicit labeled transitions. Implicit temporal stuttering is separate.
 4. Remove `stay` from only one target. The set of reachable states and unlabeled edges stays the same. The comparison must fail and name the missing action and target.
 
-The existing [distributed comparison](../../tests/reference/compare_distributed.mjs) is a starting point. It explores emitted TypeScript and skips TLC self-loops. It cannot settle T48.
+Run `TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.mjs`. The [comparison](../../tests/reference/compare_choices.mjs) uses `shut` for `a` and `open` for `b`. It tests the missing `stay` action in TypeScript. It also compares the native graph to Rust, Go and TypeScript for the FIFO broker, two-phase commit and Raft.
 
 ## What remains open
 
 | Question | Current answer | Required next evidence |
 | --- | --- | --- |
 | Does each requirement have a place in the map? | All 270 have an ID, a path to V07, a source and an example check. | Review the proposed dependencies and split combined behaviors into individual cases. |
-| Which have local starting points? | 117 have a related test or example. 153 have no recorded pointer. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
+| Which have local starting points? | 123 have a related test or example. 147 have no recorded pointer. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
 | Which upstream files have a candidate? | 32,798 paths match a file or directory reference. 8,467 are unassigned. | Review all 41,265 paths. A directory match gives a place to start. It never certifies a declaration or test. |
 | Who signs off? | A07 is open. No individual assignments are assumed. | Record a named implementer and independent reviewer, versions, budget, inputs, commands and evidence per case. |
 
 For each behavior record separate cases for syntax, meaning, proof checking, automatic discovery, live execution, replay and generated targets where applicable. Publish the evidence for each case. Record an upstream justification for any mode that cannot apply. A known-answer timeout, unsupported feature, missing device or unreviewed assumption keeps its case open.
+
+## Record linked Rust tests
+
+On Linux with rustup, Node and GNU time, run `node tests/evidence.mjs run` from a clean checkout. Use `node tests/evidence.mjs check target/evidence/run-XXXXXX` with the printed directory to recheck the result. Each run creates a new directory. Its `run.json` records the commit, source tree, registry and tool hashes, machine, commands, test outcomes, exit codes, log hashes, elapsed time and peak memory per test binary. The checker compares the report to the logs and current revision. These local hashes detect mismatches. They do not authenticate the machine or reviewer.
+
+The [registry](rust-cases.tsv) expands Rust test pointers from [links.tsv](links.tsv). A file pointer links every test in the file to the same parent requirements. A named pointer selects one case. A link indicates related behavior only. Every registered test must pass exactly once. Run `node tests/evidence.mjs test` to exercise missing, duplicate, skipped and changed results. Use `node tests/evidence.mjs list > target/proposed.tsv` and `diff -u docs/parity/rust-cases.tsv target/proposed.tsv` to review additions or removals. The comparison suite rejects unreviewed changes to that list.
+
+The registry covers linked Rust integration tests. Unit tests, unlinked cases, external reference runs, hardware and human reviews require separate evidence. An empty row in the spreadsheet still needs a case.
 
 ## Updating the map
 

@@ -22,6 +22,8 @@ Each checked box covers the behavior in that row. The open items below track dif
 
 ### Lean 4 and Rocq
 
+- [x] **Retry a proof after partial progress.** [Tactic choices](../examples/tactic_choices.bean) checks optional and nested attempts, pending goals and restoration after failure. The [CLI tests](../tests/tactic_choices.rs) check replay and reject invalid exports.
+
 - [x] **Save and replay proofs.** [The Lean suite](../tests/certified.sh) discovers theories in `examples/` and `examples/plugins/`. It replays the saved steps against the original claims with an empty `PATH`, checks each Lean export and audits the reported axioms. The [Rocq suite](../tests/reference/compare_proofs.sh) compiles the corresponding files and checks each theorem's assumptions.
 - [x] **Check dependent values.** [Dependent equality tests](../tests/dependent_equality.rs) move a value and its evidence between equal indices. Removing a necessary equality blocks the proof.
 - [x] **Infer callback order.** [Pricing rules](../examples/pricing_rules.bean) distinguish doubling before a fee from doubling after it. Swapping the expected results fails type checking.
@@ -62,7 +64,8 @@ Each checked box covers the behavior in that row. The open items below track dif
 ### TLA+ and TLC
 
 - [x] **Compare generated TypeScript graphs with TLC.** [Peterson](../tests/reference/compare.mjs) and [the distributed suite](../tests/reference/compare_distributed.mjs) compare reachable states and directed edges for mutual exclusion, two-phase commit, leader election and a bounded inbox. The distributed suite drops TLC self-loops. The [inbox table](../tests/targets/inbox.txt) also checks each disabled action and the order of queued values in all three targets.
-- [ ] **Compare the native checker with TLC.** Check the graph explored by `bean check`, preserving action labels and separating explicit self-loops from implicit stuttering. Compare Rust and Go graphs separately.
+- [x] **Compare labeled choices with TLC.** [Door choices](../tests/reference/compare_choices.mjs) checks two starts and four explicit edges across TLC, Bean and three targets. Removing one self-loop from just the TypeScript input fails the comparison. The same target explorers match Bean on the broker, commit and election fixtures.
+- [ ] **Match distributed TLC labels.** Compare all explicit action labels and self-loops for the distributed models against TLC. The older directed-edge comparison discards that information.
 - [x] **Check fair progress.** The distributed suite checks good and broken schedules for booking, uploads, delivery, worker progress, rotation and draining jobs.
 - [x] **Check refinement and unbounded cases in Bean.** [CLI tests](../tests/cli.rs) cover queue projections, fair stuttering, symbolic ranks and population bounds. These are separate from the finite TLC graph comparisons.
 - [ ] **Represent arbitrary specifications.** Bean's bounded queues, sets and fixed fields cover a subset of TLA+ values. General sequence and record operations and arbitrary TLA+ module translation remain outside these tests.

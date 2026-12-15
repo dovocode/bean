@@ -16,7 +16,7 @@ Start with the [dependency map](map.md) to see how the work fits together. Use t
 
 | Order | Work | Evidence needed to move on |
 | --- | --- | --- |
-| 1 | A01–A02. Reproduce the current checkout. | At `69c65e2` only `README.md` is tracked. Review and version the missing sources and tests. Prove a second checkout works without files from this one. |
+| 1 | A01–A02. Reproduce the current checkout. | Run [the isolated checkout test](../../tests/checkout.sh) on the candidate. Pin and reproduce the external toolchains and devices separately. |
 | 2 | A03–A10. Turn the source inventory below into a reviewed case list. | Classify all files, enumerate declarations and test IDs, add missing sources, resolve dependencies, assign owners and freeze expected outcomes. |
 | 3 | P01–P06 and V01–V03. Establish what each verdict trusts. | Prove that changing a checked statement, premise or dependency invalidates the appropriate result. Detect a skipped branch even when its script exits successfully. |
 | 4 | Run the first comparisons below in parallel. | Reproduce each difference on the original and the port. Save the smallest failing case. Fix the general rule, then rerun the case with a new input. |
@@ -32,7 +32,7 @@ Start with the [dependency map](map.md) to see how the work fits together. Use t
 | L15, P07–P09 | [Order policies](../../examples/order_policies.bean) distinguishes swapped orders. | Discover, check and replay policies on unseen data types and argument orders. Report guided and automatic results separately. |
 | B07–B11, G06 | [Ticket fees](../../examples/ticket_fees.bean) tests captured single-use callbacks. | Preserve the original ownership and recursion rules under aliases, generic helpers and concurrent use across all targets. |
 | B38–B40, G12 | [GPU comparisons](../../tests/reference/compare_gpu.sh) exercise scalar operations. | Run actual supported Bend workloads on Metal and CUDA. Distinguish each physical device from fallback execution. |
-| T15, T28, T36 | [Distributed comparisons](../../tests/reference/compare_distributed.mjs) explore emitted TypeScript and drop TLC self-loops. | Compare the native graph and three target graphs independently with action labels, self-loops and a replayed liveness failure. |
+| T14, T28, T36, T48 | [Labeled graph comparisons](../../tests/reference/compare_choices.mjs) explore four models in all three targets and compare Door choices with TLC. | Extend labeled TLC comparisons to distributed protocols and replay a liveness failure. |
 | T24, T43–T44 | [Batch upload](../../examples/batch_upload.bean) gets bounds added in the finite comparison. | Check the original unbounded claim and its proof obligations without those bounds. |
 | G03–G07 | [Generated targets](../../tests/generated.sh) compile and run selected clients. | Exercise unchecked entry points, intermediate overflow, callback contracts and competing consumers from outside each module. |
 | L47, R30, G15 | [Native helper tests](../../tests/native.sh) cover selected interfaces. | Run real unchanged plugins on unseen inputs without the reference hosts. Keep offline replay separate. |
