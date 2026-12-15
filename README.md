@@ -158,7 +158,13 @@ For functions with input conditions, `emit` adds a checked entry point. Use it w
 | Go | `TryAddPositive(4, 3)` returns `7, true` | `0, false` |
 | TypeScript | `try_add_positive(4, 3)` returns `7` | `undefined` |
 
-These entry points check the declared conditions on that call. TypeScript also checks that direct `Int` arguments are safe integers. The original generated functions and their internal calls remain unchecked. Keep using `check_*` to validate individual refined values.
+The ordinary function now checks the same conditions, including when another function calls it. Invalid input causes a panic in Rust or Go and a `RangeError` in TypeScript before the body runs. Use the `try` form for a recoverable input error. It does not catch failures inside the body. Keep using `check_*` to validate individual refined values.
+
+### Divide a refund
+
+Run `cargo run -- run examples/signed_division.bean 'quotient(-7, 3)'`. The result is `-2` and the remainder is `-1`. Both operations truncate the quotient toward zero. Bean checks that a divisor cannot be zero on the path to each operation. In [Signed division](examples/signed_division.bean), remove the first `requires parts != 0` and run `cargo run -- verdict examples/signed_division.bean`. The unguarded division now blocks verification, even if a law compares the result with itself.
+
+For `program` functions, Rust and Go check signed 64-bit arithmetic. TypeScript accepts direct `Int` arguments in the safe integer range and uses `BigInt` internally for division and remainder. Generated arithmetic stops if an intermediate result exceeds the target range, even if the final value would fit. A proof about mathematical integers does not establish that all inputs fit the target.
 
 ### Catch a bad call before running it
 
@@ -581,7 +587,7 @@ Expect `9`, then `0`. The law proves that scheduling and delivering a ticket add
 
 The field accepts any `Int`, including zero. In a pure, non-generic helper, Bean checks the callback's input requirements when you store it. For a function that requires positive amounts, use a guard such as `pending(n => if n > 0 then charge(n) else 0)`.
 
-Rust moves the payment. Copies made in Go and TypeScript share the callback's runtime guard when you use the generated constructors. A caller that builds its own object or wraps the same external function twice can bypass that protection.
+Rust moves the payment. In Go, copies share a guard so only one goroutine can consume the payment. In TypeScript, the module tracks the objects it issued. Spreading a payment into a new object loses that identity. Use the generated constructors and pass the returned object directly. Moving a ticket into an envelope also consumes the old ticket. These checks cover generated single-use values. An external function wrapped twice can still have two separate callback guards.
 
 ### Combine tickets in parallel
 
@@ -1147,7 +1153,8 @@ Both exporters handle pure functions over `Int`, `Bool` and enums, including gen
 - A recursive enum may store a callback that returns the enum. It cannot store a callback that takes that same enum as input, even through a generic wrapper.
 - A parallel fold calls itself on a smaller part and forwards its other arguments unchanged. Reusing an argument name for a new value does not count as forwarding it.
 - The exporters check the values of parallel expressions. They do not certify scheduling, generated machine code, Bean's parser or its Rust proof kernel.
-- Lean and Rocq check the equations for pure callbacks. Bean checks the single-use rule before export. Single-use enums and type parameters, IO, division, remainder and parallel unfolds are outside the export subset.
+- Lean and Rocq check the equations for pure callbacks. Bean checks the single-use rule before export. Single-use enums and type parameters, IO and parallel unfolds are outside the export subset.
+- Signed division and remainder use `Int.tdiv` and `Int.tmod` in Lean and `Z.quot` and `Z.rem` in Rocq. Both exports include the checks on variable divisors.
 
 For scalar examples, [Payments](examples/callbacks.bean) checks any payment function and chooses `charge` as a witness. [Receipt](examples/receipt.bean) checks that the payment is positive before verifying the receipt.
 
@@ -2223,7 +2230,7 @@ For another platform or a WebGPU application, run `bean emit wgsl examples/batch
 
 General higher-order unification and unrestricted infinite-state verification are undecidable. A larger [search budget](#teach-bean-how-to-search) can resolve a particular case. If a plugin fails to start, check its [runtime](#run-a-helper-through-its-own-runtime) or remove the executable plugin options and try `--offline`.
 
-Function proofs assume input refinements and `requires`. Call checks cover the direct calls and callbacks described above. External callers must satisfy the assumptions. Generated targets have their own numeric ranges and overflow behavior.
+Function proofs assume input refinements and `requires`. Generated calls check those conditions. External callers must still supply well-formed data and callbacks. See [numeric limits](#divide-a-refund) before choosing a target.
 
 ## Run the tests
 

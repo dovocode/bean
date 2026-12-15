@@ -15,6 +15,7 @@ tests/cli.rs#automatic_search_in_alternatives_and_multiple_goals_replays_without
 tests/cli.rs#bend_parallel_evaluator_matches_sequential_confluence	B27,B35
 tests/cli.rs#claims_postconditions_and_calculations_cannot_hide_bad_calls	G05
 tests/cli.rs#coinduction_checks_the_guard_successor_and_start	L49,R08
+tests/cli.rs#every_worker_keeps_its_identity_across_a_temporal_formula	T27
 tests/cli.rs#exhausting_the_search_budget_is_inconclusive	P14
 tests/cli.rs#generalize_moves_all_dependent_locals_in_order	L52
 tests/cli.rs#gpu_rejects_effects_and_wrong_arities_before_dispatch	B48
@@ -59,6 +60,11 @@ tests/counterexamples.rs#try_small_orders_before_solving_the_large_order_price	P
 tests/dependent_equality.rs#a_missing_link_never_moves_a_record_to_an_unrelated_key	B14,R05
 tests/dependent_equality.rs#a_search_can_join_computed_indices_at_a_common_key	B14,R05
 tests/dependent_equality.rs#move_a_record_and_its_proof_together	B14,L07,R05
+tests/division.rs#a_later_condition_cannot_justify_an_earlier_denominator	G03,P05,P11,R26
+tests/division.rs#a_standalone_refinement_validator_needs_a_defined_predicate	G03,P05,P11,R26
+tests/division.rs#guards_follow_bindings_and_callback_arguments	G03,P05,P11,R26
+tests/division.rs#signed_division_and_remainder_round_toward_zero	G03,P05,P11,R26
+tests/division.rs#undefined_expressions_cannot_prove_their_own_equality	G03,P05,P11,R26
 tests/editor.rs#formatting_preserves_indentation_comments_and_proof_meaning	L02,U04,U08
 tests/editor.rs#json_keeps_statuses_and_original_locations	L45,U04,U08
 tests/function_laws.rs#the_counterexample_names_both_the_callback_and_its_inputs	U07

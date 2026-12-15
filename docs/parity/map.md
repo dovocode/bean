@@ -93,6 +93,19 @@ The [registry](rust-cases.tsv) expands Rust test pointers from [links.tsv](links
 
 The registry covers linked Rust integration tests. Unit tests, unlinked cases, external reference runs, hardware and human reviews require separate evidence. An empty row in the spreadsheet still needs a case.
 
+## Check the 176 linked requirements
+
+Use the directory printed by `node tests/evidence.mjs run` as the first argument below. The [command runner](../../tests/linked.mjs) needs the [comparison tools](../parity.md), GNU time and the runtimes named in the linked scripts. It runs offline and writes a new directory for each attempt.
+
+```sh
+node tests/linked.mjs run target/evidence/run-XXXXXX
+node tests/linked.mjs check target/evidence/run-XXXXXX target/evidence/run-XXXXXX/commands-YYYYYY
+```
+
+Open `linked.tsv` in the command directory. Each row keeps the original acceptance check beside the passing Rust cases and command names. A passing command records what its script ran. It cannot certify every branch, platform or behavior in the requirement. The suite emits a completion line after each comparison. The checker verifies their order and rejects missing or repeated lines. It also checks the command list, exit records, output hashes and spreadsheet against the Rust revision.
+
+Exit 1 indicates a failure. Exit 2 means all runnable checks passed with a hardware gap. For instance, an x86-64 host cannot supply a native ARM64 run. A software adapter can test shader results but leaves device verification open. A matching report keeps every sign-off open for independent review.
+
 ## Updating the map
 
 Edit behavior and acceptance text in the five work lists. Edit links in [links.tsv](links.tsv). Each row has four tab-separated fields.

@@ -5,15 +5,22 @@ set -euo pipefail
 export CARGO_NET_OFFLINE=true
 cargo check --locked --all-targets
 cargo test --locked --quiet
-node tests/evidence.mjs test
-node docs/parity/changes.mjs test
+run_comparison() {
+  "$@"
+  printf "Completed %s\n" "$2"
+}
+run_comparison node tests/evidence.mjs test
+run_comparison node tests/linked.mjs test
+run_comparison node docs/parity/changes.mjs test
 node tests/evidence.mjs list | diff -u docs/parity/rust-cases.tsv -
-bash tests/certified.sh
-bash tests/reference/compare_proofs.sh
-bash tests/generated.sh
-bash tests/result_helpers.sh
-bash tests/receipt_text.sh
-node tests/editor.mjs
-node tests/reference/compare.mjs
-node tests/reference/compare_distributed.mjs
-node tests/reference/compare_choices.mjs
+run_comparison bash tests/certified.sh
+run_comparison bash tests/reference/compare_proofs.sh
+run_comparison bash tests/generated.sh
+run_comparison bash tests/ownership.sh
+run_comparison bash tests/numeric.sh
+run_comparison bash tests/result_helpers.sh
+run_comparison bash tests/receipt_text.sh
+run_comparison node tests/editor.mjs
+run_comparison node tests/reference/compare.mjs
+run_comparison node tests/reference/compare_distributed.mjs
+run_comparison node tests/reference/compare_choices.mjs
