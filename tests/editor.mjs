@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -50,6 +52,37 @@ try {
   assert.match(laws[0].reason, /counterexample: stock = 0/);
   assert.equal(laws[1].reason, null);
   assert(laws[1].trace.join("\n").includes("⊢ True"));
+  const session = spawn(bean, ["editor", root], {...options, timeout: 30_000});
+  const closed = once(session, "close");
+  const replies = createInterface({input: session.stdout})[Symbol.asyncIterator]();
+  async function edit(revision) {
+    session.stdin.write(revision + "\n");
+    const reply = JSON.parse((await replies.next()).value);
+    assert.equal(reply.revision, revision);
+    return reply;
+  }
+  try {
+    assert.deepEqual((await edit(1)).report.laws, laws);
+    const fixed = readFileSync(child, "utf8").replace("greater than", "at least");
+    writeFileSync(child, fixed);
+    const fresh = (await edit(2)).report;
+    assert.equal(fresh.verified, 2);
+    assert.equal(fresh.laws[0].reason, null);
+    assert(!JSON.stringify(fresh).includes("counterexample:"));
+    rmSync(child);
+    const missing = await edit(3);
+    assert.match(missing.error, /cannot find import/);
+    assert(!("report" in missing));
+    writeFileSync(child, fixed);
+    assert.deepEqual((await edit(4)).report, fresh);
+  } finally {
+    session.stdin.end();
+    assert.deepEqual(await closed, [0, null]);
+  }
+  const duplicate = spawnSync(bean, ["editor", root], {...options, input: "2\n2\n"});
+  assert.equal(duplicate.status, 1);
+  assert.match(duplicate.stderr, /increasing positive/);
+  console.log("Rechecked edits, deletion and recovery in one live editor session.");
   console.log("Imported JSON verdicts and byte-identical Rust, Go and TypeScript exports passed.");
 } finally {
   rmSync(work, {recursive: true, force: true});

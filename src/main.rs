@@ -1,6 +1,8 @@
 mod bend;
 mod certify;
 mod check;
+#[cfg(not(feature = "wasm"))]
+mod editor;
 mod generate;
 mod imports;
 mod lean;
@@ -34,6 +36,7 @@ const USAGE: &str = "Usage:
   bean refine  <concrete.bean> <abstract.bean> [--map \"ABS_FIELD = CONC_EXPR\"]... [--check-liveness] [--max-states N] [--param NAME=INT]...
   bean gpu <program.bean> <map|reduce> <function> [--backend egl|opencl]  (integers from stdin)
   bean interact <theory.bean>
+  bean editor <theory.bean>  (send increasing revision numbers on stdin)
   bean type <theory.bean> <term>
   bean emit bean <theory.bean> [--plugin NAME=PATH]...
   bean emit helper <theory.bean> [--offline] [--plugin NAME=PATH]...
@@ -487,6 +490,7 @@ fn format_claim_line(claim: &model::Claim) -> String {
     match claim.kind {
         ClaimKind::Invariant(_) | ClaimKind::Transition(_) | ClaimKind::LeadsTo { .. } => {
             if claim.label.starts_with("never ")
+                || claim.label.starts_with("line ")
                 || claim.label.starts_with("once ")
                 || claim.label.starts_with("whenever ")
                 || claim.label.starts_with("for every ")
@@ -743,6 +747,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    #[cfg(not(feature = "wasm"))]
+    if let [command, path] = args {
+        if command == "editor" {
+            return editor::serve(path).map(|()| ExitCode::SUCCESS);
+        }
+    }
     if args.first().is_some_and(|s| s == "format") {
         return format_file(&args[1..]);
     }
