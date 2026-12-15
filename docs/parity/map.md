@@ -58,7 +58,7 @@ Search for **T48**. Its job is to preserve more than one initial state, more tha
 3. Use a fixture with initial states `a` and `b`. From `a`, action `choose` can reach either `a` or `b`. Action `stay` reaches `a`. From `b`, action `reset` reaches `a`. Expect two roots and four explicit labeled transitions. Implicit temporal stuttering is separate.
 4. Remove `stay` from only one target. The set of reachable states and unlabeled edges stays the same. The comparison must fail and name the missing action and target.
 
-Run `TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.mjs`. The [comparison](../../tests/reference/compare_choices.mjs) uses `shut` for `a` and `open` for `b`. It tests the missing `stay` action in TypeScript. It also compares the native graph to Rust, Go and TypeScript for the FIFO broker, two-phase commit and Raft.
+Run `TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.mjs`. The [comparison](../../tests/reference/compare_choices.mjs) uses `shut` for `a` and `open` for `b`. It tests the missing `stay` action in TypeScript. It also compares labeled TLC, Bean, Rust, Go and TypeScript graphs for the FIFO broker, two-phase commit and Raft. See the [witness counting and replay rules](../parity.md#tla-and-tlc).
 
 ## What remains open
 

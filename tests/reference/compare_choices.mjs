@@ -1,6 +1,6 @@
 // G11, T31, T36, T48. Compare every explicit edge, including parallel self-loops.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,19 +13,148 @@ const write = (name, body) => writeFileSync(join(work, name), body);
 const jar = process.env.TLA2TOOLS_JAR;
 const bean = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug/bean");
 
-function graph(dot) {
+function graph(dot, state = x => x.replaceAll('"', ''), action = x => x) {
   const names = new Map(), rows = [];
-  for (const [, id, value, attrs] of dot.matchAll(/^\s*(-?\d+) \[label="(.*?)"(,.*)?\]/gm)) {
-    const name = value.replaceAll('\\"', '');
-    names.set(id, name);
-    if (/initial=true|style\s*=\s*filled/.test(attrs)) rows.push("start " + name);
+  for (const [, id, value, attrs] of dot.matchAll(/^\s*(-?\d+) \[label="((?:\\.|[^"\\])*)"(,.*)?\]/gm)) {
+    const name = value.replaceAll('\\"', '"');
+    names.set(id, state(name));
+    if (/initial=true|style\s*=\s*filled/.test(attrs)) rows.push("start " + names.get(id));
   }
   for (const [, from, to, label] of dot.matchAll(/^\s*(-?\d+) -> (-?\d+) \[label="([^"]+)"/gm)) {
     assert(names.has(from) && names.has(to));
-    rows.push([names.get(from), label, names.get(to)].join(" | "));
+    rows.push([names.get(from), action(label), names.get(to)].join(" | "));
   }
   assert(rows.some(row => row.startsWith("start ")));
   return rows.sort();
+}
+
+// TLC 2.19 labels actions by operator name and drops their arguments. Check the
+// original Spec first, then expose each finite binding with a named conjunction.
+// Folding the binding names must reproduce the original labeled multigraph.
+function distributed(name, values, actions, state, expected) {
+  const cfg = readFileSync("tests/reference/" + name + ".cfg", "utf8");
+  copyFileSync("tests/reference/" + name + ".tla", join(work, name + ".tla"));
+  write(name + ".cfg", cfg);
+  function dump(module, translate) {
+    run("java", "-cp", resolve(jar), "tlc2.TLC", "-workers", "1", "-metadir", module + "-states",
+      "-dump", "dot,actionlabels", module + ".dot", module);
+    return graph(readFileSync(join(work, module + ".dot"), "utf8"), state, translate);
+  }
+  const original = dump(name, op => {
+    assert(Object.hasOwn(actions, op), "Unknown TLC action " + op);
+    return actions[op][0];
+  });
+  const labels = new Map(), definitions = [];
+  for (const [op, [label, arity]] of Object.entries(actions)) {
+    const tuples = arity === 0 ? [[]] : arity === 1 ? values.map(n => [n]) :
+      values.flatMap(n => values.map(m => [n,m]));
+    for (const args of tuples) {
+      const key = "Observe_" + [op, ...args].join("_");
+      const call = args.length ? op + "(" + args.map(v => JSON.stringify(v)).join(", ") + ")" : op;
+      labels.set(key, args.length ? label + " (" + args.join(", ") + ")" : label);
+      definitions.push(key + " == TRUE /\\ " + call);
+    }
+  }
+  const module = name + "Labels";
+  write(module + ".tla", ["---- MODULE " + module + " ----", "EXTENDS " + name,
+    ...definitions, "Observe == " + [...labels.keys()].join(" \\/ "), "===="].join("\n"));
+  write(module + ".cfg", cfg.replace("SPECIFICATION Spec", "INIT Init\nNEXT Observe").replace(/^PROPERTY .*$/gm, ""));
+  const bound = dump(module, key => {
+    assert(labels.has(key), "Missing TLC binding for " + key);
+    return labels.get(key);
+  });
+  assert.deepEqual(bound.map(row => row.replace(/ \([^()]*\) \| /, " | ")).sort(), original);
+  if (name === "TwoPhaseCommit") {
+    // TMAbort has an existential guard. TLC emits an identical edge for
+    // every aborted RM. Validate the witness count before comparing choices.
+    const counts = new Map();
+    for (const row of bound) counts.set(row, (counts.get(row) ?? 0) + 1);
+    for (const [row, count] of counts) {
+      const [from, action] = row.split(" | ");
+      const witnesses = (from.match(/rm\d state = aborted/g) ?? []).length;
+      assert.equal(count, action === "tm abort" ? witnesses : 1, row);
+    }
+    assert.deepEqual([...counts.keys()], expected);
+  } else if (name === "FifoBroker") {
+    assert.deepEqual(bound.map(row => row.replace(/enqueue \((normal|urgent)\)/, "enqueue $1")).sort(), expected);
+  } else {
+    assert.deepEqual(bound, expected);
+  }
+}
+
+function fifoState(label) {
+  const [, accepting] = label.match(/accepting = (\d)/);
+  const [, last] = label.match(/lastServed = "(\w+)"/);
+  const [, queue] = label.match(/jobs = <<([^>]*)>>/);
+  const jobs = [...queue.matchAll(/"(\w+)"/g)].map(m => m[1]);
+  const fields = ["jobs len = " + jobs.length];
+  for (let i = 0; i < 3; i++) fields.push("jobs slot " + i + " = " + (jobs[i] ?? "normal"));
+  return [...fields, "accepting = " + accepting, "last served = " + last].join(", ");
+}
+
+// Removing fairness changes the allowed runs, leaving the explicit edges
+// intact. Replay both counterexamples even if the tools choose different jobs.
+function replayUnfairBroker(source, expected) {
+  function reject(cmd, ...args) {
+    const result = spawnSync(cmd, args, {cwd: work, encoding: "utf8", timeout: 120_000});
+    assert(result.status > 0, "Expected a checked failure from " + cmd);
+    return result.stdout + result.stderr;
+  }
+  write("unfair.bean", readFileSync(source, "utf8").replace("fair action", "action"));
+  write("FifoBroker.tla", readFileSync(join(work, "FifoBroker.tla"), "utf8")
+    .replace(" /\\ WF_vars(Process)", ""));
+  const native = reject(bean, "check", "unfair.bean");
+  const tlc = reject("java", "-cp", resolve(jar), "tlc2.TLC", "-workers", "1",
+    "-metadir", "unfair-states", "FifoBroker");
+  assert.match(native, /stutters forever at:/);
+  assert.match(tlc, /Temporal properties were violated/);
+  assert.match(tlc, /State \d+: Stuttering/);
+
+  function replay(steps) {
+    let from;
+    for (const [action, to] of steps) {
+      const row = from ? [from, action, to].join(" | ") : "start " + to;
+      assert(expected.includes(row), "Invalid counterexample step " + row);
+      from = to;
+    }
+    assert.match(from, /^jobs len = [1-3], .*accepting = 0,/);
+    assert(expected.some(row => row.startsWith(from + " | process next | ")));
+    return from;
+  }
+  const last = replay([...native.matchAll(/^  (?:initial: |step \d+: (.*?) -> )(.+)$/gm)]
+    .map(([, action, state]) => [action, state]));
+  assert(native.includes("stutters forever at: " + last + " ("));
+  const actions = {Close: "close intake", Process: "process next"};
+  const steps = [];
+  for (const [, op, body] of tlc.matchAll(/^State \d+: <(\w+)[^\n]*\n([^\n]+\n[^\n]+\n[^\n]+)/gm)) {
+    const state = fifoState(body);
+    const action = op === "Enqueue" ?
+      "enqueue " + body.match(/"(\w+)"\s*>>/)[1] : actions[op];
+    steps.push([action, state]);
+  }
+  assert.equal(steps.length + 1, Number(tlc.match(/State (\d+): Stuttering/)[1]));
+  replay(steps);
+}
+
+function commitState(label) {
+  const [, tm] = label.match(/tm = "([a-z]+)"/);
+  const fields = ["tm = " + tm];
+  for (const [, member, value] of label.matchAll(/(rm\d+) \|-> "([a-z]+)"/g)) {
+    fields.push(member + " state = " + value);
+  }
+  return fields.join(", ");
+}
+
+function raftState(label) {
+  const fields = [];
+  for (const key of ["role", "term", "votedFor", "votes"]) {
+    const [, sequence] = label.match(new RegExp(key + " = <<([^>]+)>>"));
+    sequence.split(", ").forEach((value, i) => {
+      const field = key === "votedFor" ? "voted for" : key;
+      fields.push("nodes " + (i + 1) + " " + field + " = " + value.replaceAll('"', ""));
+    });
+  }
+  return fields.join(", ");
 }
 
 function check(target, output, expected) {
@@ -118,6 +247,19 @@ for (const state of pending) {
     const source = resolve("examples", name + ".bean");
     const expected = graph(run(bean, "check", source, "--graph"));
     if (name === "choices") assert.deepEqual(expected, tlc);
+    if (name === "solved/fifo_broker") distributed("FifoBroker", ["normal", "urgent"], {
+      Enqueue: ["enqueue", 1], Close: ["close intake", 0], Process: ["process next", 0],
+    }, fifoState, expected);
+    if (name === "solved/fifo_broker") replayUnfairBroker(source, expected);
+    if (name === "two_phase_commit") distributed("TwoPhaseCommit", ["rm1","rm2","rm3"], {
+      TMCommit: ["tm commit", 0], TMAbort: ["tm abort", 0],
+      Prepare: ["prepare", 1], AbortLocally: ["abort locally", 1],
+      DeliverCommit: ["deliver commit", 1], DeliverAbort: ["deliver abort", 1],
+    }, commitState, expected);
+    if (name === "raft_election") distributed("RaftElection", [1,2,3], {
+      StartElection: ["start election", 1], GrantVote: ["grant vote", 2],
+      WinElection: ["win election", 1], StepDown: ["step down on higher term", 2],
+    }, raftState, expected);
     write("model.rs", run(bean, "emit", "rust", source));
     run("rustc", "--edition=2021", "main.rs");
     check("Rust", run("./main"), expected);
@@ -125,7 +267,7 @@ for (const state of pending) {
     check("Go", run("go", "run", "-race", "."), expected);
     check("TypeScript", typescript(source), expected);
     const roots = expected.filter(row => row.startsWith("start ")).length;
-    console.log(name, "passed in Bean, Rust, Go and TypeScript.", roots, roots === 1 ? "root," : "roots,", expected.length - roots, "labeled edges.");
+    console.log(name, "passed in TLC, Bean, Rust, Go and TypeScript.", roots, roots === 1 ? "root," : "roots,", expected.length - roots, "labeled edges.");
   }
   // Weaken just the TypeScript input. This keeps both states and every unlabeled edge.
   const source = readFileSync("examples/choices.bean", "utf8");

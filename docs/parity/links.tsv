@@ -227,7 +227,7 @@ T07	T06	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/SubsetValue.ja
 T08	T07	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/impl/ContextEnumerator.java,tlapm:src/expr/	examples/team_progress.bean
 T09	T08	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/impl/Tool.java	-
 T10	T07	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/SetOfFcnsValue.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/FcnRcdValue.java	-
-T11	T10	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/RecordValue.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/TupleValue.java	tests/queues.rs
+T11	T10	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/RecordValue.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/TupleValue.java	tests/queues.rs,tests/reference/compare_choices.mjs
 T12	T11	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/ValueExcept.java,tlaplus:tlatools/org.lamport.tlatools/src/tla2sany/semantic/AtNode.java	-
 T13	T06	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/EvalException.java	-
 T14	T05,T06	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/impl/Tool.java	tests/cli.rs#assignments_in_one_action_read_the_same_state,tests/choices.rs,examples/swap.bean
@@ -244,7 +244,7 @@ T24	T08,T17,P10	tlapm:library/,tlapm:src/proof/	tests/cli.rs#symbolic_prover_pro
 T25	T03	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/impl/ModelConfig.java	tests/reference/Inbox.cfg
 T26	T25,T14	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/ModelChecker.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/DFIDModelChecker.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/distributed/,tlaplus:tlatools/org.lamport.tlatools/test/tlc2/tool/	tests/reference/compare.mjs
 T27	T26	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/value/impl/MVPerms.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/fp/	examples/solved/mesi_symmetric.bean
-T28	T19,T26,P13	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/liveness/	tests/reference/compare_distributed.mjs
+T28	T19,T26,P13	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/liveness/	tests/reference/compare_distributed.mjs,tests/reference/compare_choices.mjs,tests/reference/FifoBroker.tla
 T29	T25,T14	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/Simulator.java	-
 T30	T26	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/ModelChecker.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/TLCTrace.java	-
 T31	T26	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/TLC.java,tlaplus:tlatools/org.lamport.tlatools/src/tlc2/output/	tests/reference/compare_distributed.mjs,tests/choices.rs,tests/reference/compare_choices.mjs
