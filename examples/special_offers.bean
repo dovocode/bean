@@ -1,0 +1,28 @@
+program Special offers
+  function regular_price
+    takes price: Int
+    takes items: Int
+    takes code: Int
+    returns Int
+    price
+
+  function sale_price
+    takes price: Int
+    takes items: Int
+    takes code: Int
+    takes cost: Int
+    takes margin: Int
+    takes pack: Int
+    takes coupon: Int
+    returns Int
+    if price > cost + margin and items == pack and code == coupon
+      price - 1
+    else
+      price
+
+  law every_offer_changes_a_price
+    for any cost: Int
+    for any margin: Int
+    for any pack: Int
+    for any coupon: Int
+    then regular_price is not (p, n, c) => sale_price(p, n, c, cost, margin, pack, coupon)

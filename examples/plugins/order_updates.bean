@@ -1,0 +1,13 @@
+theory Order updates
+  law keep_customer_informed
+    for any paid: Prop
+    for any sent: Prop
+    given dispatch: paid implies sent
+    then paid implies (paid and sent)
+    ask orders
+
+  law one_of_two
+    for any sent: Prop
+    for any waiting: Prop
+    then sent implies (waiting or sent)
+    ask orders

@@ -1,0 +1,94 @@
+program Parallel Trees
+
+  enum List
+    nil
+    cons(head: Int, tail: List)
+
+  enum Tree
+    leaf(val: Int)
+    node(left: Tree, right: Tree)
+
+  fn append(xs: List, ys: List) -> List
+    match xs
+      nil        => ys
+      cons(h, t) => cons(h, append(t, ys))
+
+  parallel fn list_sum(xs: List) -> Int
+    match xs
+      nil        => 0
+      cons(h, t) => h + list_sum(t)
+
+  parallel fn list_len(xs: List) -> Int
+    match xs
+      nil        => 0
+      cons(_, t) => 1 + list_len(t)
+
+  # Builds a balanced tree for lo..hi across CPU cores
+  parallel fn range_tree(lo: Int, hi: Int) -> Tree
+    if lo >= hi
+      leaf(lo)
+    else
+      let mid = (lo + hi) / 2
+      node(range_tree(lo, mid), range_tree(mid + 1, hi))
+
+  parallel fn build_tree(depth: Int, seed: Int) -> Tree
+    if depth <= 0
+      leaf(seed)
+    else
+      node(build_tree(depth - 1, seed * 2), build_tree(depth - 1, seed * 2 + 1))
+
+  # Parallel tree reductions and transforms
+  parallel fn tree_sum(t: Tree) -> Int
+    match t
+      leaf(v)    => v
+      node(l, r) => tree_sum(l) + tree_sum(r)
+
+  parallel fn tree_size(t: Tree) -> Int
+    match t
+      leaf(_)    => 1
+      node(l, r) => tree_size(l) + tree_size(r)
+
+  parallel fn tree_inc(t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(v + 1)
+      node(l, r) => node(tree_inc(l), tree_inc(r))
+
+  parallel fn tree_mirror(t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(v)
+      node(l, r) => node(tree_mirror(r), tree_mirror(l))
+
+  # Simple sequential reference: flatten tree to a list
+  fn flatten(t: Tree) -> List
+    match t
+      leaf(v)    => cons(v, nil)
+      node(l, r) => append(flatten(l), flatten(r))
+
+  guarantee list_sum_append (for any xs: List, ys: List)
+    list_sum(append(xs, ys)) == list_sum(xs) + list_sum(ys)
+
+  guarantee list_len_append (for any xs: List, ys: List)
+    list_len(append(xs, ys)) == list_len(xs) + list_len(ys)
+
+  # Proven for every possible tree of any depth
+  guarantee mirror_involution (for any t: Tree)
+    tree_mirror(tree_mirror(t)) == t
+
+  guarantee mirror_preserves_sum (for any t: Tree)
+    tree_sum(tree_mirror(t)) == tree_sum(t)
+
+  guarantee mirror_preserves_size (for any t: Tree)
+    tree_size(tree_mirror(t)) == tree_size(t)
+
+  guarantee inc_preserves_size (for any t: Tree)
+    tree_size(tree_inc(t)) == tree_size(t)
+
+  guarantee inc_adds_size_to_sum (for any t: Tree)
+    tree_sum(tree_inc(t)) == tree_sum(t) + tree_size(t)
+
+  # Parallel sum and size always match the sequential list reference
+  guarantee tree_sum_equals_flatten_sum (for any t: Tree)
+    tree_sum(t) == list_sum(flatten(t))
+
+  guarantee tree_size_equals_flatten_len (for any t: Tree)
+    tree_size(t) == list_len(flatten(t))

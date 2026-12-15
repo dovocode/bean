@@ -1,0 +1,17 @@
+program Check later payments
+  enum Rows<T>
+    empty
+    row(amount: Int, label: T, tail: Rows<T>)
+  fn positive(n: Int) -> Bool
+    n > 0
+  fn charge(n: Int) -> Int
+    requires n > 0
+    n
+  fn pay<T>(template allowed: fn(Int) -> Bool, template rule: fn(Int) -> Int, rows: Rows<T>) -> Int
+    match rows
+      empty => 0
+      row(n, _, tail) =>
+        let paid = if allowed(n) then rule(n) else 0
+        paid + pay(positive, rule, tail)
+  fn total(rows: Rows<Bool>) -> Int
+    pay(x => false, charge, rows)

@@ -1,0 +1,57 @@
+model Circuit Breaker
+  const failure threshold = 3
+  enum BreakerState: closed, open, half_open
+
+  breaker: BreakerState = closed
+  failures = 0
+  probe active = 0
+
+  rule request succeeds
+    if breaker is closed
+    then failures = 0
+
+  rule request fails
+    if breaker is closed and failures + 1 < failure threshold
+    then failures += 1
+
+  rule trip open
+    if breaker is closed and failures + 1 == failure threshold
+    then
+      breaker = open
+      failures = failure threshold
+      probe active = 0
+
+  rule cooldown expires
+    must run eventually
+    if breaker is open
+    then
+      breaker = half_open
+      probe active = 0
+
+  rule start probe
+    must run eventually
+    if breaker is half_open and probe active == 0
+    then probe active = 1
+
+  rule probe succeeds
+    must run eventually
+    if breaker is half_open and probe active == 1
+    then
+      breaker = closed
+      failures = 0
+      probe active = 0
+
+  rule probe fails
+    if breaker is half_open and probe active == 1
+    then
+      breaker = open
+      probe active = 0
+
+  always failures >= 0 and failures <= failure threshold
+  whenever breaker is closed, failures < failure threshold
+  always probe active == 0 or probe active == 1
+  whenever breaker is not half_open, probe active == 0
+
+  never gets stuck
+  whenever breaker is open, eventually breaker is half_open
+  whenever probe active == 1, eventually (breaker is closed or breaker is open)

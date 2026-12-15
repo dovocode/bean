@@ -1,0 +1,5 @@
+theory Garden layout
+  # The fence is 80 metres long. The garden must cover 391 square metres.
+  law fit_the_fence
+    then there is width: Nat, there is length: Nat, width + length is 40 and width * length is 391 and width is less than length
+    ask layout

@@ -1,0 +1,43 @@
+theory First Item
+  universe u
+
+  data Pack (T : Type u) : Nat -> Type u
+    empty : Pack T 0
+    add (n : Nat) (item : T) (rest : Pack T n) : Pack T (n + 1)
+
+  # At least one item is required.
+  function first
+    takes T: Type u
+    takes n: Nat
+    takes items: Pack T (n + 1)
+    returns T
+    match items
+      Pack.add _ item _ => item
+
+  function count
+    takes T: Type u
+    takes n: Nat
+    takes items: Pack T n
+    returns Nat
+    match items
+      Pack.empty => 0
+      Pack.add size _ rest => count T size rest + 1
+
+  law first_is_the_item_added
+    for any T: Type u
+    for any n: Nat
+    for any item: T
+    for any rest: Pack T n
+    then first T n (Pack.add n item rest) is item
+    by definition
+
+  law count_matches_the_length
+    for any T: Type u
+    for any n: Nat
+    for any items: Pack T n
+    then count T n items is n
+    induct on items
+    case empty
+      by definition
+    case add size item rest previous
+      simplify using count previous

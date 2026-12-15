@@ -1,0 +1,17 @@
+theory Numbered tickets
+
+  data Bundle (A: Type) (B: Type) (C: Type): Type
+    make (one: A) (three: B) (five: C): Bundle A B C
+
+  # Each step gives us two more choices. The first ticket has one choice.
+  function bundle
+    infer Ticket: Nat -> Type
+    takes one: Ticket 0
+    takes three: Ticket 1
+    takes five: Ticket 2
+    returns Bundle (Ticket 0) (Ticket 1) (Ticket 2)
+    Bundle.make one three five
+
+  law keep_all_tickets
+    then bundle (Fin.last 0) (Fin.last 2) (Fin.last 4) is Bundle.make (Fin.last 0) (Fin.last 2) (Fin.last 4)
+    by definition

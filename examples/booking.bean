@@ -1,0 +1,21 @@
+program Booking
+
+  function reserve
+    takes used: Int
+    takes seats: Int
+    takes limit: Int
+    returns Int
+    ensures result is at least used
+    if seats is at most 0
+      used
+    else if used + seats is at most limit
+      used + seats
+    else
+      used
+
+  law within_limit
+    for any used: Int
+    for any seats: Int
+    for any limit: Int
+    when used is at most limit
+    then reserve(used, seats, limit) is at most limit

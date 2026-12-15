@@ -1,0 +1,41 @@
+program Saved quote
+
+  enum Quote<T>
+    quoted(value: T)
+
+  function quoted_amount
+    takes offer: Quote<Int>
+    returns Int
+    match offer
+      quoted(amount) => amount
+
+  function charge_quote
+    takes offer: Quote<Int>
+    returns Int
+    requires quoted_amount(offer) is greater than 0
+    quoted_amount(offer)
+
+  function renew
+    takes price: fn(Int) -> Int
+    takes offer: Quote<Int>
+    takes months: Int
+    returns Int
+    decreases months
+    if months is at most 0
+      0
+    else
+      if quoted_amount(offer) is greater than 0
+        price(1) + renew(fee => charge_quote(offer) + fee, offer, months - 1)
+      else
+        0
+
+  function trial
+    takes offer: Quote<Int>
+    returns Int
+    renew(fee => 0, offer, 3)
+
+  law two_paid_months_at_seven
+    then trial(quoted(7)) is 16
+
+  law skip_free_offer
+    then trial(quoted(0)) is 0

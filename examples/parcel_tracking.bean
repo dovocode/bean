@@ -1,0 +1,56 @@
+theory Parcel tracking
+
+  law matching_labels
+    for any Parcel: Type
+    for any Label: Type
+    for any label: Parcel -> Label
+    for any first: Parcel
+    for any second: Parcel
+    for any third: Parcel
+    given copied: second is first
+    given renamed: second is third
+    then label first is label third
+    solve
+
+  law tracking_follows_the_parcel
+    for any Parcel: Type
+    for any tracked: Parcel -> Prop
+    for any first: Parcel
+    for any second: Parcel
+    given same: first is second
+    given scanned: tracked first
+    then tracked second
+    solve
+
+  law either_copy_has_the_same_destination
+    for any Parcel: Type
+    for any Label: Type
+    for any City: Type
+    for any label: Parcel -> Label
+    for any destination: Label -> City
+    for any first: Parcel
+    for any second: Parcel
+    for any copy: Parcel
+    given source: copy is first or copy is second
+    given same_label: label first is label second
+    then destination (label copy) is destination (label first)
+    solve
+
+  law different_labels_mean_different_parcels
+    for any Parcel: Type
+    for any Label: Type
+    for any label: Parcel -> Label
+    for any first: Parcel
+    for any second: Parcel
+    given different: label first is not label second
+    then first is not second
+    solve
+
+  law same_stop_same_price
+    for any price: Nat -> Nat -> Nat
+    for any first: Nat
+    for any second: Nat
+    given no_later: first is at most second
+    given no_earlier: second is at most first
+    then price first (first + 1) is price second (1 + second)
+    solve

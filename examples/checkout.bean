@@ -1,0 +1,16 @@
+program Checkout
+  type Positive = Int where it is greater than 0
+
+  function charge
+    takes amount: Positive
+    returns Int
+    amount
+
+  function checkout
+    takes total: Int
+    returns Int
+    ensures result is at least 0
+    if total is at most 0
+      0
+    else
+      charge(total)

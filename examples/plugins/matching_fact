@@ -1,0 +1,2 @@
+#!/bin/sh
+exec lean --run "${0%/*}/MatchingFact.lean"

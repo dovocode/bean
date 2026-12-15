@@ -1,0 +1,24 @@
+theory Comparing reports
+
+  function report
+    takes count: Nat -> Nat
+    returns Nat
+    count 1 + count 2
+
+  law keep_the_report
+    for any count: Nat -> Nat
+    for any tally: Nat -> Nat
+    given same: for every item: Nat, count item is tally item
+    then report count is report tally
+    prove automatically
+
+  # For a custom report, require that equal counts give equal results.
+  law keep_a_custom_report
+    for any Item: Type
+    for any custom: (Item -> Nat) -> Nat
+    for any count: Item -> Nat
+    for any tally: Item -> Nat
+    given same: for every item: Item, count item is tally item
+    given respects: for every f: Item -> Nat, for every g: Item -> Nat, (for every item: Item, f item is g item) implies custom f is custom g
+    then custom count is custom tally
+    prove automatically

@@ -1,0 +1,52 @@
+model Peterson Starvation Freedom
+  enum Phase: idle, requesting, waiting, checking, inside
+
+  group procs: left, right
+    phase: Phase = idle
+
+  turn = left
+
+  rule request entry (for p in procs)
+    if p.phase is idle
+    then p.phase = requesting
+
+  rule write turn (for p, other in procs)
+    must run eventually
+    if p != other and p.phase is requesting
+    then
+      turn = other
+      p.phase = waiting
+
+  rule enter alone (for p, other in procs)
+    must run eventually
+    if p != other and p.phase is waiting and other.phase is idle
+    then p.phase = inside
+
+  rule see other active (for p, other in procs)
+    must run eventually
+    if p != other and p.phase is waiting and other.phase is not idle
+    then p.phase = checking
+
+  rule enter on turn (for p in procs)
+    must run eventually
+    if p.phase is checking and turn == p
+    then p.phase = inside
+
+  rule retry (for p in procs)
+    must run eventually
+    if p.phase is checking and turn != p
+    then p.phase = waiting
+
+  rule leave (for p in procs)
+    must run eventually
+    if p.phase is inside
+    then p.phase = idle
+
+  # Mutual Exclusion: never both processes inside at the same time
+  never left.phase is inside and right.phase is inside
+
+  # Deadlock Freedom
+  never gets stuck
+
+  # Starvation Freedom: anyone who requests entry eventually gets inside
+  for every p in procs: whenever p.phase is requesting, eventually p.phase is inside

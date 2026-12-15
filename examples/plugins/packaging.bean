@@ -1,0 +1,17 @@
+theory Packaging
+  law fit_the_boxes
+    then there is rows: Nat, there is columns: Nat, rows * columns is 391 and rows is greater than 1 and rows is less than columns
+    ask layout
+
+  law fit_the_diagonal
+    then there is width: Nat, there is height: Nat, width * width + height * height is 169 and width is greater than 1 and width is less than height
+    ask layout
+
+  law width_is_unique
+    for any rows: Nat
+    for any columns: Nat
+    given total: rows * columns is 391
+    given multiple: rows is greater than 1
+    given wide: rows is less than columns
+    then rows is 17
+    solve

@@ -1,0 +1,53 @@
+program Payments
+  type Positive = Int where it is greater than 0
+
+  function charge
+    takes amount: Positive
+    returns Int
+    amount
+
+  function after_fee
+    takes payment: fn(Int) -> Int
+    takes total: Int
+    returns Int
+    payment(total - 1)
+
+  function pay
+    takes total: Int
+    returns Int
+    requires total is at least 2
+    ensures result is total - 1
+    after_fee(charge, total)
+
+  law one_fee
+    for any payment: fn(Int) -> Int
+    for any total: Int
+    then after_fee(payment, total) is payment(total - 1)
+
+  law add_tip
+    for any total: Int
+    for any tip: Int
+    when total is at least 2
+    when tip is at least 0
+    then after_fee(amount => charge(amount + tip), total) is total - 1 + tip
+
+  law payment_keeps_the_amount
+    for any amount: Int
+    when amount is at least 1
+    there is payment: fn(Int) -> Int where payment(amount) is amount
+    witness payment = charge
+
+  # Prepare the payment now. Apply the fee when the total arrives.
+  function prepare_payment
+    takes payment: fn(Int) -> Int
+    takes fee: Int
+    returns single-use fn(Int) -> Int
+    amount => payment(amount - fee)
+
+  function pay_later
+    takes amount: Int
+    returns Int
+    requires amount is greater than 2
+    ensures result is amount - 2
+    let finish = prepare_payment(charge, 2)
+    finish(amount)

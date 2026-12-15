@@ -1,0 +1,74 @@
+theory Review Queue
+  universe u
+  universe v
+
+  # Keep a separate count for each kind of work.
+  data Review (Order : Type u) (Issue : Type v) : Nat -> Nat -> Type (max u v)
+    empty : Review Order Issue 0 0
+    add (m : Nat) (n : Nat) (order : Order) (rest : Review Order Issue m n) : Review Order Issue (m + 1) n
+    flag (m : Nat) (n : Nat) (issue : Issue) (rest : Review Order Issue m n) : Review Order Issue m (n + 1)
+
+  function workload
+    takes Order: Type u
+    takes Issue: Type v
+    takes orders: Nat
+    takes issues: Nat
+    takes queue: Review Order Issue orders issues
+    returns Nat
+    match queue
+      Review.empty => 0
+      Review.add m n _ rest => workload Order Issue m n rest + 1
+      Review.flag m n _ rest => workload Order Issue m n rest + 1
+
+  law count_each_entry_once
+    for any Order: Type u
+    for any Issue: Type v
+    for any orders: Nat
+    for any issues: Nat
+    for any queue: Review Order Issue orders issues
+    then workload Order Issue orders issues queue is orders + issues
+    induct on queue
+    case empty
+      by definition
+    case add m n order rest previous
+      unfold workload
+      arithmetic
+    case flag m n issue rest previous
+      unfold workload
+      arithmetic
+
+  function example_queue
+    returns Review Nat Nat 1 1
+    Review.flag 1 0 42 (Review.add 0 0 7 Review.empty)
+
+  law two_entries
+    then workload Nat Nat 1 1 example_queue is 2
+    by definition
+
+  # Change the point of view. Every order becomes an issue and vice versa.
+  function swap
+    takes Order: Type u
+    takes Issue: Type v
+    takes orders: Nat
+    takes issues: Nat
+    takes queue: Review Order Issue orders issues
+    returns Review Issue Order issues orders
+    match queue
+      Review.empty => Review.empty
+      Review.add m n order rest => Review.flag n m order (swap Order Issue m n rest)
+      Review.flag m n issue rest => Review.add n m issue (swap Order Issue m n rest)
+
+  law swapping_twice_restores_the_queue
+    for any Order: Type u
+    for any Issue: Type v
+    for any orders: Nat
+    for any issues: Nat
+    for any queue: Review Order Issue orders issues
+    then swap Issue Order issues orders (swap Order Issue orders issues queue) is queue
+    induct on queue
+    case empty
+      by definition
+    case add m n order rest previous
+      simplify using swap previous
+    case flag m n issue rest previous
+      simplify using swap previous

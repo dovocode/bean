@@ -1,0 +1,7 @@
+theory Square layout
+  # Can we arrange all 289 tiles in a square?
+  law find_the_side
+    then there is side: Nat, side * side is 289
+    search
+      try every number
+      by definition

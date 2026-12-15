@@ -1,0 +1,85 @@
+# Bean parity map
+
+**Start at A01.** A second checkout must be able to reproduce the first one. At `69c65e2` only the README is tracked. Until the source, tests and tool versions are reproducible, a result from this workspace cannot establish release readiness.
+
+The [270 requirements](README.md) describe what to check. The [dependency table](links.tsv) connects each ID to earlier work, a source and any local starting examples. These are proposed planning dependencies. Teams can investigate any branch now. Only [the release rules](../parity-plan.md) decide sign-off.
+
+## How the work fits together
+
+Arrows show the main paths. Each numbered requirement has its own links in the interactive map.
+
+```mermaid
+flowchart TD
+  A01["A01 · Reproduce the checkout"] --> A02["A02 · Pin versions"]
+  A02 --> A03["A03–A04 · Inventory and classify"]
+  A02 --> A05["A05–A06 · Dependencies and platforms"]
+  A03 --> A07["A07–A10 · Owners, budgets and unseen cases"]
+  A05 --> A07
+  A03 --> P["P01–P16 · Trust, evidence and search"]
+  A03 --> U["U01–U10 · Readability, diffs and tools"]
+  A05 --> G["G01–G18 · Targets, runtimes and plugins"]
+  P --> L["L01–L60 · Lean"]
+  P --> R["R01–R48 · Rocq"]
+  P --> B["B01–B48 · Bend"]
+  P --> T["T01–T52 · TLA+"]
+  G --> L
+  G --> R
+  G --> B
+  G --> T
+  A07 --> V["V01–V06 and V08 · Evidence and independent review"]
+  U --> V
+  L --> V
+  R --> V
+  B --> V
+  T --> V
+  V --> V07["V07 · All other 269 requirements on one revision"]
+```
+
+## Open and use the map
+
+Run `node docs/parity/map.mjs` from the repository root. It reads the [pinned file inventory](README.md#upstream-file-inventory) locally. If the inventory is missing, generate it first using the linked commands. No reference compiler or server is needed to browse the map.
+
+Open the following files under `target/parity-inventory/`. They are generated locally and excluded from Git.
+
+| File | How to use it |
+| --- | --- |
+| `map.html` | Search by ID, feature, upstream path or test. Select a requirement to see its prerequisites, consumers, acceptance example and links. Clicking a dependency clears filters to reveal that entry. |
+| `map.tsv` | Filter the same requirements by area, wave or evidence in a spreadsheet. An empty `bean_leads` cell means no local example has been identified. |
+| `review.tsv` | Look up a file by repository, revision and path. Blank `candidate_ids` go to A04 for classification. Multiple IDs mean several rules may depend on the same file. |
+
+Wave 1 contains the starting point. Each later wave is one above its latest prerequisite. A wave measures dependency depth. It makes no prediction about time, priority or current implementation. V07 collects the entire map and stays open while any entry lacks sign-off.
+
+## An example to follow
+
+Search for **T48**. Its job is to preserve more than one initial state, more than one successor for an action and distinct actions with the same endpoints.
+
+1. **T31** needs a labeled graph from the checker. A dump that drops self-loops loses information.
+2. **T36** compares the native graph and all generated graphs. Follow **G11** to see why Rust, Go and TypeScript each need a working state API.
+3. Use a fixture with initial states `a` and `b`. From `a`, action `choose` can reach either `a` or `b`. Action `stay` reaches `a`. From `b`, action `reset` reaches `a`. Expect two roots and four explicit labeled transitions. Implicit temporal stuttering is separate.
+4. Remove `stay` from only one target. The set of reachable states and unlabeled edges stays the same. The comparison must fail and name the missing action and target.
+
+The existing [distributed comparison](../../tests/reference/compare_distributed.mjs) is a starting point. It explores emitted TypeScript and skips TLC self-loops. It cannot settle T48.
+
+## What remains open
+
+| Question | Current answer | Required next evidence |
+| --- | --- | --- |
+| Does each requirement have a place in the map? | All 270 have an ID, a path to V07, a source and an example check. | Review the proposed dependencies and split combined behaviors into individual cases. |
+| Which have local starting points? | 117 have a related test or example. 153 have no recorded pointer. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
+| Which upstream files have a candidate? | 32,798 paths match a file or directory reference. 8,467 are unassigned. | Review all 41,265 paths. A directory match gives a place to start. It never certifies a declaration or test. |
+| Who signs off? | A07 is open. No individual assignments are assumed. | Record a named implementer and independent reviewer, versions, budget, inputs, commands and evidence per case. |
+
+For each behavior record separate cases for syntax, meaning, proof checking, automatic discovery, live execution, replay and generated targets where applicable. Publish the evidence for each case. Record an upstream justification for any mode that cannot apply. A known-answer timeout, unsupported feature, missing device or unreviewed assumption keeps its case open.
+
+## Updating the map
+
+Edit behavior and acceptance text in the five work lists. Edit links in [links.tsv](links.tsv). Each row has four tab-separated fields.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Stable requirement ID from a work list. |
+| `after` | Comma-separated earlier IDs. Only A01 uses `-`. Only V07 uses `ALL`. |
+| `sources` | Repository-relative files or `repo:path` at a pinned upstream revision. A trailing slash selects a directory. An empty upstream path selects the entire repository. |
+| `bean` | Comma-separated local tests or examples, optionally with `#test_name`. A dash means no pointer identified. |
+
+Run the generator again. It checks the reviewed ID ranges, source inventory digest, prerequisite graph, upstream paths and local references before writing the outputs. A change to the inventory or ID ranges requires review before updating the corresponding values in [map.mjs](map.mjs). The generator never awards a passing verdict.

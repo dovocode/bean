@@ -1,0 +1,21 @@
+model Progress Over Time
+  for any start >= 0
+  ticks = start
+  phase = 0
+
+  rule advance
+    must run eventually
+    increase ticks by 1
+    set phase to 1 - phase
+
+  always ticks is at least start
+  always phase is 0 or phase is 1
+
+  on every run
+    always eventually (phase is 1 and step (next ticks is greater than ticks))
+
+  on every run
+    always (step (next ticks is greater than ticks) implies next ticks is greater than start)
+
+  on every run
+    always (phase is 0 implies (phase is 0 until phase is 1))

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bean · Parity map</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 system-ui,sans-serif;color:#142e2a;background:#f6f7f3;--line:#d5ded8;--green:#006954}
+body{max-width:1360px;margin:auto;padding:28px 4vw}
+header,nav,.filters,.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}
+header b,small,.meta{font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.03em}
+header b{font-size:16px}
+h1{font-size:clamp(29px,4vw,48px);letter-spacing:-.04em;margin:22px 0 0}
+h2{font-size:22px;line-height:1.32;margin:14px 0 18px;letter-spacing:-.02em}
+h3{font-size:15px;margin:20px 0 6px}
+p{margin:4px 0 12px}
+a{color:var(--green);text-underline-offset:3px;overflow-wrap:anywhere}
+nav{font-size:14px;gap:20px}
+button,input,select{font:inherit;background:white;color:inherit;border:1px solid #b5c5bf;border-radius:6px;padding:9px 12px;min-width:0}
+button,select{cursor:pointer}
+.filters{margin:22px 0 16px}
+input{flex:1;min-width:min(100%,220px)}
+main{display:grid;grid-template-columns: minmax(0, .94fr) minmax(0, 1.15fr);gap:20px;align-items:start}
+section,article{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+article{padding:clamp(16px,2.1vw,32px);overflow-wrap:anywhere}
+#results{max-height:68vh;overflow-y:auto}
+#results button{display:grid;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;grid-template-columns:48px 1fr;padding:14px 16px;line-height:1.4;font-size:15px}
+#results button[aria-current=true]{background:#e2f2eb;box-shadow:inset 4px 0 var(--green)}
+button:hover{background:#edf4f0}
+:focus-visible{outline:3px solid #b76b10;outline-offset:-3px}
+#results small,.meta{color:var(--green)}
+#count{padding:12px 16px;display:block}
+#results span:last-child{grid-column:2;font-size:12px;color:#51655f;margin-top:4px}
+.links{display:flex;flex-wrap:wrap;gap:6px}
+.links button{padding:4px 9px;color:var(--green);font:600 14px/1.5 ui-monospace,monospace}
+.check{padding:12px 16px;background:#f8f5e9;border-left:3px solid #b4862f}
+article a,code{display:block;font-size:14px;margin:6px 0}
+code{background:#f4f6f4;padding:8px;white-space:pre-wrap}
+footer{color:#465954;font-size:14px;margin-top:16px}
+@media(max-width:780px){main{grid-template-columns:1fr;gap:12px}#results{max-height:30vh}.filters>*{flex-grow:1}body{padding:16px}}
+</style>
+<header><b>BEAN / PARITY</b><nav><a href="map.tsv" download>Requirements ↓</a><a href="review.tsv" download>Source review ↓</a><a href="../../docs/parity-plan.md">Release rules</a></nav></header>
+<h1>What depends on what?</h1>
+<p id="summary"></p>
+<div class="filters">
+<input id="search" type="search" aria-label="Search requirements" placeholder="Search ID, requirement, source or test">
+<select id="group" aria-label="Area"><option value="">All areas</option></select>
+<select id="lead" aria-label="Bean evidence"><option value="">All evidence</option><option value="yes">Related test or example</option><option value="no">No Bean pointer yet</option></select>
+<button id="clear">Reset</button>
+</div>
+<main>
+<section aria-label="Requirements in suggested order"><small id="count" aria-live="polite"></small><div id="results"></div></section>
+<article id="detail" aria-live="polite"></article>
+</main>
+<footer id="foot"></footer>
+<script>
+const {items, unmatched, total} = /*DATA*/;
+const areas = {A:"Baseline",U:"Readability",P:"Proof and search",G:"Targets and interfaces",
+  L:"Lean 4",R:"Rocq",B:"Bend 2",T:"TLA+",V:"Release"};
+const byId = new Map(items.map(item=>[item.id,item]));
+const get = id=>document.getElementById(id);
+const search=get("search"), group=get("group"), lead=get("lead"), results=get("results"), detail=get("detail");
+const area = row=>areas[row.id[0]];
+const pretty = s=>s.replaceAll("`","");
+const count = n=>n.toLocaleString("en-US");
+const add = (parent,tag,text,cls="")=>{
+  const el=document.createElement(tag);
+  el.textContent=text;
+  el.className=cls;
+  parent.append(el);
+  return el;
+};
+for(const [key,title] of Object.entries(areas)) group.add(new Option(title,key));
+get("summary").textContent=items.length+" open requirements. Waves suggest an order for planning. A related test does not establish parity.";
+get("foot").textContent=count(unmatched)+" of "+count(total)+" upstream paths have no candidate ID. All paths still need review. The file links use the checkout where this map was built.";
+function jump(id) {
+  search.value=group.value=lead.value="";
+  render(id,true);
+}
+function dependencies(title,ids,empty) {
+  add(detail,"h3",title);
+  if(!ids.length) return add(detail,"p",empty);
+  const links=add(detail,"div","","links");
+  for(const id of ids){
+    const button=add(links,"button",id);
+    button.title=pretty(byId.get(id).task);
+    button.setAttribute("aria-label",id+" "+button.title);
+    button.onclick=()=>jump(id);
+  }
+}
+function show(row) {
+  detail.replaceChildren();
+  if(!row) return add(detail,"p","No matches. Change a filter or reset the map.");
+  add(detail,"div",row.id+"  /  "+area(row)+"  /  Wave "+row.wave+"  /  Open","meta");
+  add(detail,"h2",pretty(row.task));
+  const box=add(detail,"div","","check");
+  add(box,"small","EXAMPLE ACCEPTANCE CHECK");
+  add(box,"p",pretty(row.check));
+  if(row.id==="V07") add(detail,"p","Every other requirement must pass on the same candidate.");
+  else dependencies("Start with",row.after,"Start here. No earlier requirement is listed.");
+  dependencies("Directly supports",row.next.filter(id=>id!=="V07"),
+    row.id==="V07"?"Final release decision.":"Feeds the final review in V07.");
+  add(detail,"h3","Related Bean checks and examples");
+  if(!row.pointers.length) add(detail,"p","No local pointer recorded. Locate an existing case or write a comparison.");
+  for(const p of row.pointers){
+    add(detail,"a",p.label).href=p.url;
+    if(p.command) add(detail,"code",p.command);
+  }
+  add(detail,"h3","Reference and scope");
+  for(const s of row.sources){
+    const label=s.count ? s.label+" · "+count(s.count)+(s.count===1?" file":" files") : s.label;
+    add(detail,"a",label).href=s.url;
+  }
+  add(detail,"a","Read the work list for "+area(row)).href="../../"+row.path;
+}
+function render(id,scroll=false){
+  const words=search.value.toLowerCase().trim().split(/\s+/);
+  const filtered=items.filter(r=>{
+    if(group.value && group.value!==r.id[0]) return false;
+    if(lead.value && Boolean(r.pointers.length)!==(lead.value==="yes")) return false;
+    const text=[r.id,r.task,r.check,area(r),...r.sources.map(s=>s.label),...r.pointers.map(p=>p.label)].join(" ").toLowerCase();
+    return words.every(w=>text.includes(w));
+  });
+  const selected=filtered.find(r=>r.id===id) || filtered[0];
+  get("count").textContent=filtered.length+" of "+items.length+" requirements";
+  results.replaceChildren();
+  for(const r of filtered){
+    const b=add(results,"button","");
+    add(b,"small",r.id);
+    add(b,"span",pretty(r.task));
+    add(b,"span",area(r)+"  ·  Wave "+r.wave+"  ·  "+(r.pointers.length?"Bean lead":"No pointer"));
+    b.setAttribute("aria-current",String(r===selected));
+    b.onclick=()=>{
+      results.querySelector("[aria-current=true]").setAttribute("aria-current","false");
+      b.setAttribute("aria-current","true");
+      show(r);
+    };
+  }
+  show(selected);
+  results.scrollTop=0;
+  if(scroll) results.querySelector("[aria-current=true]")?.scrollIntoView({block:"nearest"});
+}
+for(const input of [search,group,lead]) input.oninput=()=>render();
+get("clear").onclick=()=>jump("A01");
+render(location.hash.slice(1),true);
+</script>
+</html>

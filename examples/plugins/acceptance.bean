@@ -1,0 +1,15 @@
+theory Acceptance
+  import "reuse.bean"
+
+  proposition Accepted: Nat -> Prop
+    confirm (n: Nat): Accepted n
+
+  law accept
+    for any n: Nat
+    then Accepted n
+    use Accepted.confirm n
+
+  # The helper can now use accept for each order.
+  law accept_pair
+    then Accepted 3 and Accepted 5
+    ask reuse

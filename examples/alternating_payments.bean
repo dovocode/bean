@@ -1,0 +1,37 @@
+program Alternating payments
+  enum Bills
+    done
+    bill(amount: Int, rest: Bills)
+
+  function charge
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  mutual
+    function skip_one
+      takes template payment: fn(Int) -> Int
+      takes bills: Bills
+      returns Int
+      match bills
+        done => 0
+        bill(_, rest) => pay_one(payment, rest)
+
+    function pay_one
+      takes template collect: fn(Int) -> Int
+      takes bills: Bills
+      returns Int
+      match bills
+        done => 0
+        bill(amount, rest) =>
+          let paid = if amount is greater than 0 then collect(amount) else 0
+          paid + skip_one(collect, rest)
+
+  function pay_every_second
+    takes bills: Bills
+    returns Int
+    skip_one(charge, bills)
+
+  law second_bill_is_paid
+    then pay_every_second(bill(3, bill(7, done))) is 7

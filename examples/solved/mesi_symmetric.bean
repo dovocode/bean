@@ -1,0 +1,85 @@
+# SOLVED 8: 4-Core MESI Cache Coherence with TLA+ Symmetry Reduction
+#
+# Marking `cores` as a `symmetric group` tells Bean to canonicalize per-core
+# state tuples by sorting them lexicographically, collapsing up to 4! = 24x
+# redundant permutations while checking SWMR, data coherence, and deadlock freedom.
+#
+# Run:
+#   bean check examples/solved/mesi_symmetric.bean
+model MESI Four Core Symmetric
+  enum Line: invalid, shared, exclusive, modified
+
+  symmetric group cores (1..4)
+    line: Line = invalid
+    val = 0
+
+  memory = 0
+  latest = 0
+
+  let active cores = count o in cores where o.line is not invalid
+  let writers      = count c in cores where (c.line is modified or c.line is exclusive)
+  let readers      = count c in cores where c.line is shared
+  let dirty caches = count c in cores where c.line is modified
+
+  rule read miss exclusive (for c in cores)
+    if c.line is invalid and active cores == 0
+    then
+      c.line = exclusive
+      c.val = memory
+
+  rule read miss shared (for c in cores)
+    if c.line is invalid and active cores > 0
+    then
+      c.line = shared
+      c.val = latest
+      memory = latest
+      for each o in cores where o != c and o.line is not invalid: o.line = shared
+
+  rule write hit exclusive (for c in cores)
+    if c.line is exclusive
+    then
+      c.line = modified
+      c.val = if latest == 2 then 0 else latest + 1
+      latest = if latest == 2 then 0 else latest + 1
+
+  rule write hit modified (for c in cores)
+    if c.line is modified
+    then
+      c.val = if latest == 2 then 0 else latest + 1
+      latest = if latest == 2 then 0 else latest + 1
+
+  rule write upgrade (for c in cores)
+    if c.line is shared
+    then
+      c.line = modified
+      c.val = if latest == 2 then 0 else latest + 1
+      latest = if latest == 2 then 0 else latest + 1
+      for each o in cores where o != c: o.line = invalid
+
+  rule write miss (for c in cores)
+    if c.line is invalid
+    then
+      c.line = modified
+      c.val = if latest == 2 then 0 else latest + 1
+      latest = if latest == 2 then 0 else latest + 1
+      for each o in cores where o != c: o.line = invalid
+
+  rule evict clean (for c in cores)
+    if c.line is shared or c.line is exclusive
+    then c.line = invalid
+
+  rule evict dirty (for c in cores)
+    if c.line is modified
+    then
+      memory = c.val
+      c.line = invalid
+
+  # Single-Writer Multiple-Reader (SWMR) across all 4 cores
+  always writers <= 1
+  whenever writers == 1, readers == 0
+
+  # Data & Memory Coherence
+  for every c in cores: whenever c.line is not invalid, c.val == latest
+  whenever dirty caches == 0, memory == latest
+
+  never gets stuck

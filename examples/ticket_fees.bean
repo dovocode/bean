@@ -1,0 +1,36 @@
+program Ticket fees
+  single-use enum Ticket
+    fresh(amount: Int)
+
+  function redeem
+    takes ticket: Ticket
+    returns Int
+    match ticket
+      fresh(amount) => amount
+
+  function checkout
+    takes finish: single-use fn(Int) -> Int
+    takes fee: Int
+    returns Int
+    finish(fee)
+
+  function total
+    takes ticket: Ticket
+    returns Int
+    checkout(fee => redeem(ticket) + fee, 2)
+
+  # Hand the ticket to the callback now and add the fee at checkout.
+  function prepare
+    takes ticket: Ticket
+    returns single-use fn(Int) -> Int
+    fee => redeem(ticket) + fee
+
+  function pay_later
+    takes ticket: Ticket
+    returns Int
+    let finish = prepare(ticket)
+    checkout(finish, 2)
+
+  law same_total
+    for any amount: Int
+    then pay_later(fresh(amount)) is total(fresh(amount))

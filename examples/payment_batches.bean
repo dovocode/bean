@@ -1,0 +1,23 @@
+program Payment batches
+  enum Batch<T>
+    one(amount: T)
+    both(left: Batch<T>, right: Batch<T>)
+
+  function charge
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  parallel function total<T>
+    takes payment: fn(T) -> Int
+    takes batch: Batch<T>
+    returns Int
+    match batch
+      one(amount) => payment(amount)
+      both(left, right) => total(payment, left) + total(payment, right)
+
+  function pay_batch
+    takes batch: Batch<Int>
+    returns Int
+    total(amount => if amount is greater than 0 then charge(amount) else 0, batch)

@@ -1,0 +1,58 @@
+program Boolean Algebra and NNF
+
+  enum Prop
+    lit(val: Bool)
+    neg(inner: Prop)
+    both(left: Prop, right: Prop)
+    either(left: Prop, right: Prop)
+
+  parallel fn eval_prop(p: Prop) -> Bool
+    match p
+      lit(v)       => v
+      neg(x)       => not eval_prop(x)
+      both(l, r)   => eval_prop(l) and eval_prop(r)
+      either(l, r) => eval_prop(l) or eval_prop(r)
+
+  # Push all negations down to the leaves using De Morgan's laws
+  fn nnf_aux(p: Prop, negated: Bool) -> Prop
+    match p
+      lit(v) =>
+        lit(if negated then not v else v)
+      neg(x) =>
+        nnf_aux(x, not negated)
+      both(l, r) =>
+        if negated
+          either(nnf_aux(l, true), nnf_aux(r, true))
+        else
+          both(nnf_aux(l, false), nnf_aux(r, false))
+      either(l, r) =>
+        if negated
+          both(nnf_aux(l, true), nnf_aux(r, true))
+        else
+          either(nnf_aux(l, false), nnf_aux(r, false))
+
+  fn to_nnf(p: Prop) -> Prop
+    nnf_aux(p, false)
+
+  # Boolean logic laws
+  guarantee not_not (for any b: Bool)
+    not (not b) == b
+
+  guarantee demorgan_and (for any a: Bool, b: Bool)
+    not (a and b) == (not a) or (not b)
+
+  guarantee demorgan_or (for any a: Bool, b: Bool)
+    not (a or b) == (not a) and (not b)
+
+  guarantee and_comm (for any a: Bool, b: Bool)
+    (a and b) == (b and a)
+
+  guarantee or_comm (for any a: Bool, b: Bool)
+    (a or b) == (b or a)
+
+  # Pushing negations down never changes the truth value of any formula
+  guarantee nnf_aux_correct (for any p: Prop, negated: Bool)
+    eval_prop(nnf_aux(p, negated)) == (if negated then not eval_prop(p) else eval_prop(p))
+
+  guarantee to_nnf_preserves_eval (for any p: Prop)
+    eval_prop(to_nnf(p)) == eval_prop(p)

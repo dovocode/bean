@@ -1,0 +1,14 @@
+model Bounded inbox
+  queue jobs of (1..2) max 2
+
+  action submit one
+    push 1 to jobs
+
+  action submit two
+    push 2 to jobs
+
+  action process
+    pop jobs
+
+  always length of jobs >= 0 and length of jobs <= 2
+  never deadlocks

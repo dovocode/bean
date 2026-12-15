@@ -1,0 +1,9 @@
+jobs len|jobs slot 0|jobs slot 1
+submit one|submit two|process
+start|0 0 0|one two -
+one|1 1 0|aa ab start
+two|1 2 0|ba bb start
+aa|2 1 1|- - one
+ab|2 1 2|- - two
+ba|2 2 1|- - one
+bb|2 2 2|- - two

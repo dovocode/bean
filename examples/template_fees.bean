@@ -1,0 +1,44 @@
+program Fees
+  function twice
+    takes template change: fn(Int) -> Int
+    takes amount: Int
+    returns Int
+    change(change(amount))
+
+  function add_two
+    takes amount: Int
+    returns Int
+    twice(value => value + 1, amount)
+
+  law two_fees
+    for any amount: Int
+    then add_two(amount) is amount + 2
+
+  function double
+    takes amount: Int
+    returns Int
+    amount * 2
+
+  function quadruple
+    takes amount: Int
+    returns Int
+    amount |> twice(double)
+
+  law two_doubles
+    for any amount: Int
+    then quadruple(amount) is amount * 4
+
+  function four_times
+    takes template change: fn(Int) -> Int
+    takes amount: Int
+    returns Int
+    twice(change, twice(change, amount))
+
+  function sixteen_times
+    takes amount: Int
+    returns Int
+    four_times(double, amount)
+
+  law four_doubles
+    for any amount: Int
+    then sixteen_times(amount) is amount * 16

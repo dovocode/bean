@@ -1,0 +1,16 @@
+theory Comparing areas
+  # The two squares always cover at least as much area as two rectangles.
+  law squares_cover_the_rectangles
+    for any width: Nat
+    for any height: Nat
+    then width * width + height * height is at least 2 * width * height
+    solve
+
+  # The same argument works for two vectors with two entries each.
+  law cauchy_schwarz
+    for any a: Nat
+    for any b: Nat
+    for any c: Nat
+    for any d: Nat
+    then (a * c + b * d) * (a * c + b * d) is at most (a * a + b * b) * (c * c + d * d)
+    solve

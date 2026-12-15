@@ -1,0 +1,34 @@
+program Previous bill
+
+  enum Statements
+    end_of_year
+    statement(amount: Int, rest: Statements)
+
+  function charge_pair
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  function pair_total
+    takes bills: Statements
+    takes price: fn(Int) -> Int
+    returns Int
+    match bills
+      end_of_year => 0
+      statement(amount, rest) =>
+        if amount is greater than 0
+          price(amount) + pair_total(rest, next => charge_pair(amount + next))
+        else
+          pair_total(rest, price)
+
+  function adjacent_pairs
+    takes bills: Statements
+    returns Int
+    pair_total(bills, first => 0)
+
+  law add_neighboring_bills
+    then adjacent_pairs(statement(5, statement(7, statement(2, end_of_year)))) is 21
+
+  law skip_zero_bills
+    then adjacent_pairs(statement(5, statement(0, statement(2, end_of_year)))) is 7

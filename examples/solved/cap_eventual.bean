@@ -1,0 +1,58 @@
+# SOLVED 2: CAP Trade-off Resolved via Eventual Consistency (AP + CRDT Merge)
+#
+# You cannot have strong consistency AND availability during a partition,
+# but you CAN keep both sides Available during a partition and guarantee
+# Eventual Convergence once the link heals (using a deterministic max/CRDT merge)!
+#
+# Run: bean check examples/solved/cap_eventual.bean
+model CAP Eventual Consistency
+  enum Link: connected, partitioned
+  enum Status: waiting, served
+
+  link: Link = connected
+
+  west status: Status = waiting
+  west value = 0
+
+  east status: Status = waiting
+  east value = 0
+
+  rule network splits
+    if link is connected and (west status is waiting or east status is waiting)
+    then link = partitioned
+
+  rule network heals
+    must run eventually
+    if link is partitioned
+    then link = connected
+
+  rule west accepts write
+    if west status is waiting
+    then
+      west value = if west value > 1 then west value else 1
+      west status = served
+
+  rule east accepts write
+    if east status is waiting
+    then
+      east value = if east value > 2 then east value else 2
+      east status = served
+
+  # Deterministic CRDT merge (join = max): associative, commutative, idempotent!
+  rule sync east into west
+    must run eventually
+    if link is connected and east value > west value
+    then west value = east value
+
+  rule sync west into east
+    must run eventually
+    if link is connected and west value > east value
+    then east value = west value
+
+  # Monotonicity: merged values never go backward
+  west value never decreases
+  east value never decreases
+
+  # Eventual Consistency: once both served and the link heals, both sides converge!
+  whenever west status is served and east status is served,
+    eventually west value == east value

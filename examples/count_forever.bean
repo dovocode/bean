@@ -1,0 +1,7 @@
+model Count Forever
+  for any goal >= 1
+  total starts at 0
+  rule advance
+    must run eventually
+    increase total by 1
+  eventually always total is at least goal

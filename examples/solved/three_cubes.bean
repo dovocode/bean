@@ -1,0 +1,17 @@
+theory Three cubes
+
+  # Can two solid cubes make a third cube without spare blocks?
+  function cube
+    takes side: Nat
+    returns Nat
+    side * side * side
+
+  law two_cubes_always_leave_a_gap_or_extra_blocks
+    for any small: Nat
+    for any large: Nat
+    for any target: Nat
+    given first: small is greater than 0
+    given second: large is greater than 0
+    given third: target is greater than 0
+    then cube small + cube large is not cube target
+    by descent

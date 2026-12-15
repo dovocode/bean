@@ -1,0 +1,21 @@
+population Readers and Writers
+  group workers of any size
+  states idle, ready, writing, reading
+  start with ready
+  everyone else idle
+
+  rule begin writing
+    ready becomes writing
+
+  rule finish writing
+    writing becomes ready
+
+  rule begin reading
+    ready and idle become reading and reading
+
+  rule finish reading
+    reading and reading become ready and idle
+
+  always at most 1 in writing
+  always at most 2 in reading
+  never reading and writing together

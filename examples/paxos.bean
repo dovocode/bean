@@ -1,0 +1,66 @@
+model Single Decree Paxos
+  enum Phase: idle, preparing, proposed
+
+  group acceptors (1..3)
+    promised = 0
+    accepted ballot = 0
+    accepted value = 0
+
+  # Three proposers with distinct ballots 1, 2, 3 proposing default values 1, 2, 1
+  group proposers (1..3)
+    phase: Phase = idle
+    promises = 0
+    highest ballot = 0
+    highest value = 0
+    proposed value = 0
+
+  chosen one = 0
+  chosen two = 0
+
+  rule prepare (for p in proposers)
+    if p.phase is idle
+    then p.phase = preparing
+
+  rule promise (for p in proposers, a in acceptors)
+    if p.phase is preparing and a.promised < p
+    then
+      a.promised = p
+      p.promises += 1
+      if a.accepted ballot > p.highest ballot
+        p.highest ballot = a.accepted ballot
+        p.highest value = a.accepted value
+
+  rule propose (for p in proposers)
+    if p.phase is preparing and p.promises * 2 > 3
+    then
+      p.phase = proposed
+      p.proposed value = if p.highest ballot > 0 then p.highest value else (if p == 2 then 2 else 1)
+
+  rule accept (for p in proposers, a in acceptors)
+    if
+      p.phase is proposed
+      a.promised <= p
+      a.accepted ballot < p
+    then
+      a.promised = p
+      a.accepted ballot = p
+      a.accepted value = p.proposed value
+
+  rule record chosen one
+    if
+      chosen one == 0
+      (count a in acceptors where a.accepted value == 1) * 2 > 3
+    then chosen one = 1
+
+  rule record chosen two
+    if
+      chosen two == 0
+      (count a in acceptors where a.accepted value == 2) * 2 > 3
+    then chosen two = 1
+
+  # Consensus Agreement: two different values can never both be chosen
+  never chosen one == 1 and chosen two == 1
+
+  # Monotonicity: promised and accepted ballot numbers never decrease
+  for every a in acceptors: a.promised never decreases
+  for every a in acceptors: a.accepted ballot never decreases

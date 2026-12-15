@@ -1,0 +1,12 @@
+temporal Delivery
+
+  signal requested
+  signal sent
+  signal received
+
+  # These rules may take any number of steps to complete.
+  assume always (requested implies eventually sent)
+  assume always (sent implies eventually received)
+
+  prove always (requested implies eventually received)
+  prove always eventually requested implies always eventually received

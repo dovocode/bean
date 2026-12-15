@@ -1,0 +1,27 @@
+program Packing orders
+  function pieces
+    takes small: Int
+    takes large: Int
+    returns Int
+    let small_order = 6 * small
+    small_order + 12 * large
+
+  law fits_the_truck
+    for any small: Int
+    for any large: Int
+    when small + large is 1500
+    when large - small is 500
+    then pieces(small, large) is at most 15000
+
+  function fits_today
+    takes large: Int
+    returns Bool
+    pieces(0, large) is at most 15000
+
+  function fits_tomorrow
+    takes large: Int
+    returns Bool
+    pieces(0, large) is at most 15012
+
+  law the_limit_changes_what_fits
+    then fits_today is not fits_tomorrow

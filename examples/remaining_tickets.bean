@@ -1,0 +1,24 @@
+theory Remaining tickets
+  data Box (A: Type) (B: Type): Type
+    put (first: A) (second: B): Box A B
+
+  function remaining
+    takes used: Nat
+    returns Type
+    Fin (3 - used)
+
+  function collect
+    infer Slot: Nat -> Type
+    takes first: Slot 0
+    takes second: Slot 1
+    returns Box (Slot 0) (Slot 1)
+    Box.put first second
+
+  law kept
+    then collect (Fin.last 2) (Fin.last 1) is Box.put (Fin.last 2) (Fin.last 1)
+    by definition
+
+  # At this call, give the rule directly. The first ticket has four choices.
+  law choose_the_rule
+    then Box.put (Fin.last 3) (Fin.last 2) is explicit collect (fun n => Fin (4 - n)) (Fin.last 3) (Fin.last 2)
+    by definition

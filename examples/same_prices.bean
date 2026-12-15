@@ -1,0 +1,43 @@
+program Same prices
+
+  function add_fee
+    takes price: Int
+    returns Int
+    price + 2
+
+  function add_fee_twice
+    takes price: Int
+    returns Int
+    price + 1 + 1
+
+  function bill
+    takes price: Int
+    takes fee: Int
+    returns Int
+    price + fee
+
+  law same_prices
+    then add_fee is add_fee_twice
+
+  law fee_order
+    then bill is (price, fee) => fee + price
+
+  law subtracting_the_fee_changes_the_bill
+    then bill is not (price, fee) => price - fee
+
+  function add_large_order_fee
+    takes price: Int
+    returns Int
+    if price is greater than 100 then price + 3 else price + 2
+
+  law large_orders_can_cost_a_different_amount
+    then add_fee is not add_large_order_fee
+
+  law a_positive_surcharge_changes_the_bill
+    for any extra: Int
+    when extra is greater than 0
+    then add_fee is not price => price + 2 + extra
+
+  law every_limit_changes_some_bill
+    for any limit: Int
+    then add_fee is not price => if price is greater than limit then price + 3 else price + 2

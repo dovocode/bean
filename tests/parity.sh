@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run from the repository root with the reference tools on PATH.
+set -euo pipefail
+: "${TLA2TOOLS_JAR:?Set TLA2TOOLS_JAR to the local tla2tools.jar}"
+export CARGO_NET_OFFLINE=true
+cargo check --locked --all-targets
+cargo test --locked --quiet
+bash tests/certified.sh
+bash tests/reference/compare_proofs.sh
+bash tests/generated.sh
+node tests/reference/compare.mjs
+node tests/reference/compare_distributed.mjs

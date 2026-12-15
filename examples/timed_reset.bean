@@ -1,0 +1,12 @@
+model Timed Reset
+  for any limit >= 1
+  seconds = 0
+
+  fair rule tick
+    increase seconds by 1
+
+  fair rule reset
+    when seconds is at least limit
+    set seconds to 0
+
+  always eventually seconds is 0

@@ -1,0 +1,40 @@
+# SOLVED 5: Abstract Atomic Commit Spec (TLA+ Refinement Target for Two-Phase Commit)
+#
+# Run: bean refine examples/two_phase_commit.bean examples/solved/atomic_commit_abstract.bean
+# Result: Proves that every reachable transition of Two-Phase Commit either stutters
+#         or matches a legal Atomic Commit step!
+model Abstract Atomic Commit
+  enum TMState: init, committed, aborted
+  enum RMState: working, prepared, committed, aborted
+
+  tm: TMState = init
+
+  group rms: rm1, rm2, rm3
+    state: RMState = working
+
+  rule rm prepares (for r in rms)
+    if r.state is working
+    then r.state = prepared
+
+  rule rm aborts (for r in rms)
+    if r.state is working
+    then r.state = aborted
+
+  rule coordinator commits
+    if tm is init and (every r in rms: r.state is prepared)
+    then tm = committed
+
+  rule coordinator aborts
+    if tm is init and (any r in rms: r.state is aborted)
+    then tm = aborted
+
+  rule rm learns commit (for r in rms)
+    if tm is committed and r.state is not committed
+    then r.state = committed
+
+  rule rm learns abort (for r in rms)
+    if tm is aborted and r.state is not aborted
+    then r.state = aborted
+
+  never (any a in rms: a.state is committed)
+    and (any b in rms: b.state is aborted)

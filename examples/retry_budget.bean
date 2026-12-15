@@ -1,0 +1,24 @@
+model Retry Budget
+  for any jobs >= 1
+  queued = jobs
+  retries = 0
+  seconds = 0
+
+  # Time can keep passing even after all jobs finish.
+  rule tick
+    increase seconds by 1
+
+  # A retry costs four tokens. Starting a job issues three.
+  rule start
+    must run eventually
+    when queued is greater than 0
+    decrease queued by 1
+    increase retries by 3
+
+  rule retry
+    must run eventually
+    when retries is at least 4
+    decrease retries by 4
+    increase queued by 1
+
+  eventually always queued is 0 and retries is less than 4

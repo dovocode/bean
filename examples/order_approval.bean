@@ -1,0 +1,17 @@
+program Order approval
+  function accepted
+    takes packs: Int
+    takes approved: fn(Int) -> Bool
+    returns Bool
+    packs is at least 36 and approved(packs)
+
+  law reasons_to_decline
+    for any approved: fn(Int) -> Bool
+    for any packs: Int
+    then accepted(packs, approved) is not (packs is less than 36 or not approved(packs))
+
+  law every_order_needs_approval
+    for any approved: fn(Int) -> Bool
+    for any packs: Int
+    when accepted(packs, approved)
+    then approved(packs) is true

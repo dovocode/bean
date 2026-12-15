@@ -1,0 +1,24 @@
+theory Cube storage
+  data Boxes (A: Type) (B: Type) (C: Type) (D: Type): Type
+    group (a: A) (b: B) (c: C) (d: D): Boxes A B C D
+
+  data Shipment (Key: Type) (Items: Type): Type
+    label (key: Key) (items: Items): Shipment Key Items
+
+  # Each box has one label slot and one slot per cell in the cube.
+  # The ticket tells us the side length of the first box.
+  function store
+    infer Slots: Nat -> Type
+    infer side: Nat
+    takes boxes: Boxes (Slots side) (Slots (side + 1)) (Slots (side + 2)) (Slots (side + 3))
+    takes ticket: Fin (side + 1)
+    returns Shipment (Fin (side + 1)) (Boxes (Slots side) (Slots (side + 1)) (Slots (side + 2)) (Slots (side + 3)))
+    Shipment.label ticket boxes
+
+  function sample
+    returns Boxes (Fin 2) (Fin 9) (Fin 28) (Fin 65)
+    Boxes.group (Fin.last 1) (Fin.last 8) (Fin.last 27) (Fin.last 64)
+
+  law keep_ticket
+    then store sample (Fin.last 1) is Shipment.label (Fin.last 1) sample
+    by definition

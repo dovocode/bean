@@ -1,0 +1,73 @@
+theory Order Details
+  universe u
+
+  # Each key determines the type of its value.
+  function remember
+    takes Key: Type u
+    takes Value: Key -> Type u
+    takes lookup: for every key: Key, Value key
+    takes key: Key
+    returns pair k: Key, Value k
+    pack key with lookup key
+
+  law remembers_the_value
+    for any Key: Type u
+    for any Value: Key -> Type u
+    for any lookup: for every key: Key, Value key
+    then for every key: Key, (remember Key Value lookup key).2 is lookup key
+    introduce key
+    by definition
+
+  law every_key_has_a_value
+    for any Key: Type u
+    for any Value: Key -> Type u
+    for any lookup: for every key: Key, Value key
+    then for every key: Key, there is value: Value key, value is lookup key
+    introduce key
+    choose lookup key
+    by definition
+
+  law same_values_mean_same_lookup
+    for any Key: Type u
+    for any Value: Key -> Type u
+    for any first: for every key: Key, Value key
+    for any second: for every key: Key, Value key
+    given same: for every key: Key, first key is second key
+    then first is second
+    compare at key
+    use same key
+
+  law a_larger_order_exists
+    for any count: Nat
+    given available: there is limit: Nat, count is less than limit
+    then there is nextCount: Nat, count is less than nextCount and nextCount is at least 1
+    take apart available as limit room
+    have positive: limit is at least 1
+      arithmetic
+    choose limit
+    both
+    use room
+    use positive
+
+  law same_key_same_type
+    for any Key: Type u
+    for any Value: Key -> Type u
+    for any first: Key
+    for any second: Key
+    given same: first is second
+    given detail: Value first
+    then Nonempty (Value second)
+    rewrite same in detail
+    construct
+    use detail
+
+  law an_order_is_empty_or_positive
+    for any count: Nat
+    then count is 0 or count is greater than 0
+    consider count is 0 as empty
+    case pos
+      left
+      use empty
+    case neg
+      right
+      arithmetic

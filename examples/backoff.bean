@@ -1,0 +1,9 @@
+model Backoff
+  for any start >= 1
+  delay = start
+
+  fair rule retry
+    set delay to 2 * delay
+
+  on every run
+    always eventually step (next delay is less than delay)

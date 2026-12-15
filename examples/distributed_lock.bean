@@ -1,0 +1,64 @@
+model Distributed Lock Fencing
+  const max token = 3
+  enum ClientState: idle, holding, paused
+
+  group clients (1..2)
+    state: ClientState = idle
+    token = 0
+
+  lock holder = 0
+  issued token = 1
+  storage token = 0
+  last writer token = 0
+
+  rule acquire lease (for c in clients)
+    if c.state is idle and lock holder == 0 and issued token <= max token
+    then
+      lock holder = c
+      c.state = holding
+      c.token = issued token
+      issued token += 1
+
+  # Client pauses (e.g. GC); lease expires while client still holds its old token
+  rule lease expires during pause (for c in clients)
+    if c.state is holding and lock holder == c
+    then
+      lock holder = 0
+      c.state = paused
+
+  rule release lease (for c in clients)
+    if c.state is holding and lock holder == c
+    then
+      lock holder = 0
+      c.state = idle
+      c.token = 0
+
+  rule active write (for c in clients)
+    if c.state is holding and c.token >= storage token
+    then
+      storage token = c.token
+      last writer token = c.token
+
+  # Stale client wakes up and tries to write; storage enforces the fencing token
+  rule stale write attempt (for c in clients)
+    if
+      c.state is paused
+      c.token >= storage token
+    then
+      storage token = c.token
+      last writer token = c.token
+      c.state = idle
+      c.token = 0
+
+  rule stale write rejected (for c in clients)
+    if c.state is paused and c.token < storage token
+    then
+      c.state = idle
+      c.token = 0
+
+  # Mutual Lease Safety & Fencing Monotonicity
+  always (count c in clients where c.state is holding) <= 1
+  storage token never decreases
+  last writer token never decreases
+  always last writer token == storage token
+  issued token never decreases

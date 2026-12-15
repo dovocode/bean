@@ -1,0 +1,23 @@
+theory Pickup
+  law find_a_locker
+    for any order: Nat
+    for any locker: Nat -> Nat
+    for any ready: Nat -> Prop
+    given notice: ready (locker order)
+    then there is box: Nat, ready box
+    ask pickup
+
+  law reserve_next
+    for any last: Nat
+    then there is ticket: Nat, ticket is last + 1 and ticket is greater than last
+    ask pickup
+
+  law next_ticket
+    then there is issue: Nat -> Nat, for every count: Nat, issue count is count + 1
+    ask pickup
+
+  # Add a handling fee of one, whatever price lookup the shop uses.
+  law add_fee
+    for any order: Nat
+    then there is invoice: (Nat -> Nat) -> Nat, for every price: Nat -> Nat, invoice price is price order + 1
+    ask pickup

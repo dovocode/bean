@@ -1,0 +1,20 @@
+# IMPOSSIBLE THEORY 7: The Halting / Self-Reference Paradox (Soundness Gate)
+#
+# If a theorem prover allows unrestricted non-terminating recursion, you can define:
+#   paradox(n) = not paradox(n)
+# and immediately prove `true == false` (breaking the entire logic!).
+#
+# Run: bean prove examples/impossible/halting_paradox.bean
+# Result: Bean's structural termination checker catches and rejects the paradox
+#         before any proof can run.
+program Halting Paradox
+
+  enum Nat
+    zero
+    succ(pred: Nat)
+
+  fn paradox(n: Nat) -> Bool
+    not paradox(n)
+
+  guarantee anything_follows (for any n: Nat)
+    paradox(n) == (not paradox(n))

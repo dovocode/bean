@@ -1,0 +1,4 @@
+model Idle
+  temperature starts at -17
+
+  always temperature == -17

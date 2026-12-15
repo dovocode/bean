@@ -1,0 +1,19 @@
+program Ticket batches
+  single-use enum Ticket
+    fresh(id: Int)
+
+  enum Batch
+    one(item: Ticket)
+    both(left: Batch, right: Batch)
+
+  fn redeem(t: Ticket) -> Int
+    match t
+      fresh(id) => id
+
+  fn combine(a: Ticket, b: Ticket) -> Ticket
+    fresh(redeem(a) + redeem(b))
+
+  parallel fn collect(items: Batch) -> Ticket
+    match items
+      one(item) => item
+      both(left, right) => combine(collect(left), collect(right))

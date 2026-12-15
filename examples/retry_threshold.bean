@@ -1,0 +1,10 @@
+model Retry threshold
+  for any start >= 1
+  for any limit >= 1
+  delay = start
+
+  fair rule retry
+    set delay to 2 * delay
+
+  on every run
+    always eventually step (next delay is at least limit)

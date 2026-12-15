@@ -1,0 +1,73 @@
+theory Proof Steps
+
+  # Applying a rule should leave only the missing evidence.
+  law chain_of_custody
+    for any sent: Nat -> Prop
+    for any received: Nat -> Prop
+    for any saved: Nat -> Prop
+    for any message: Nat
+    given delivery: for every n: Nat, sent n implies received n
+    given storage: for every n: Nat, received n implies saved n
+    given dispatched: sent message
+    then saved message
+    apply storage
+    apply delivery
+    use dispatched
+
+  law matching_keys
+    for any Key: Type
+    for any Value: Key -> Type
+    for any first: Key
+    for any second: Key
+    given same: first is second
+    given value: Value first
+    then Nonempty (Value second)
+    substitute first
+    construct
+    use value
+
+  law same_label
+    for any label: Nat -> Nat
+    for any original: Nat
+    for any copy: Nat
+    for any backup: Nat
+    given copied: original is copy
+    given backed_up: copy is backup
+    then label original is label backup
+    congruence
+    transitivity copy
+    use copied
+    use backed_up
+
+  law receipt_implies_delivery
+    for any sent: Prop
+    for any received: Prop
+    given receipt: sent
+    given delivered: sent implies received
+    then received
+    have result: received
+      use delivered receipt
+    clear receipt
+    assumption
+
+  law no_conflicting_receipts
+    for any received: Prop
+    for any result: Prop
+    given receipt: received
+    given missing: received implies False
+    then result
+    prove false
+    apply missing
+    use receipt
+
+  law both_copies_fit
+    for any count: Nat
+    for any limit: Nat
+    given room: count + 2 is at most limit
+    then count is at most limit and count + 1 is at most limit
+    suffices enough: count + 1 is at most limit
+      clear room
+      both
+      all goals
+        arithmetic
+    arithmetic

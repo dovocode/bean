@@ -1,0 +1,38 @@
+theory Counting in groups
+  law two_squares_never_leave_three_tiles
+    for any width: Nat
+    for any height: Nat
+    for any groups: Nat
+    then width * width + height * height is not 4 * groups + 3
+    solve
+
+  law consecutive_sizes_always_make_pairs
+    for any staff: Nat
+    for any pairs: Nat
+    then staff * (staff + 1) is not 2 * pairs + 1
+    solve
+
+  # An odd square cannot have an even side.
+  law odd_area_has_an_odd_side
+    for any side: Nat
+    for any boxes: Nat
+    for any pairs: Nat
+    given packed: side * side is 4 * boxes + 1
+    then side is not 2 * pairs
+    solve
+
+  # If two squares leave two tiles, both sides must be odd.
+  law one_of_the_counts_must_be_wrong
+    for any width: Nat
+    for any height: Nat
+    for any groups: Nat
+    for any pairs: Nat
+    then width * width + height * height is not 4 * groups + 2 or width * height is not 2 * pairs
+    solve
+
+  law two_cubes_cannot_leave_four
+    for any a: Nat
+    for any b: Nat
+    for any groups: Nat
+    then a * a * a + b * b * b is not 9 * groups + 4
+    solve

@@ -1,0 +1,25 @@
+model Finish Every Batch
+  for any size >= 1
+
+  waiting = size
+  running = 0
+  finished = 0
+
+  rule start job
+    must run eventually
+    when waiting is greater than 0
+    decrease waiting by 1
+    increase running by 1
+
+  rule finish job
+    must run eventually
+    when running is greater than 0
+    decrease running by 1
+    increase finished by 1
+
+  always waiting is at least 0
+  always running is at least 0
+  always finished is at least 0
+  always waiting + running + finished is size
+
+  eventually always finished is size

@@ -1,0 +1,18 @@
+population Finish Jobs
+  group jobs of any size
+  states waiting, running, done
+  start with waiting
+  everyone else waiting
+
+  rule start
+    must run eventually
+    waiting becomes running
+
+  rule finish
+    must run eventually
+    running becomes done
+
+  rule finish a pair
+    running and running become done and done
+
+  eventually everyone stays done

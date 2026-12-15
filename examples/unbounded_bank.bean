@@ -1,0 +1,39 @@
+model Unbounded Escrow Ledger
+  for any initial alice >= 0
+  for any initial bob >= 0
+
+  alice = initial alice
+  bob = initial bob
+  escrow = 0
+
+  let total supply  = initial alice + initial bob
+  let current total = alice + bob + escrow
+
+  rule lock alice
+    if alice >= 1
+    then
+      alice -= 1
+      escrow += 1
+
+  rule release to bob
+    if escrow >= 1
+    then
+      escrow -= 1
+      bob += 1
+
+  rule refund alice
+    if escrow >= 1
+    then
+      escrow -= 1
+      alice += 1
+
+  rule bob pays alice
+    if bob >= 1
+    then
+      bob -= 1
+      alice += 1
+
+  always alice >= 0 and bob >= 0 and escrow >= 0
+  always current total == total supply
+  current total never changes
+  never gets stuck unless total supply == 0

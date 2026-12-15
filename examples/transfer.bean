@@ -1,0 +1,27 @@
+program Transfer
+  function within_limit
+    takes amount: Int
+    returns Bool
+    requires amount is greater than 0
+    amount is at most 50
+
+  function transfer
+    takes total: Int
+    takes enabled: Bool
+    returns Int
+    let amount = total - 1
+    if enabled and amount is greater than 0
+      if within_limit(amount) then amount else 0
+    else
+      0
+
+  law disabled_transfers_pay_nothing
+    for any total: Int
+    for any enabled: Bool
+    when not enabled
+    then transfer(total, enabled) is 0
+
+  law switching_changes_the_setting
+    for any enabled: Bool
+    there is next: Bool where next is not enabled
+    witness not enabled

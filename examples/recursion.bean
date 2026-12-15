@@ -1,0 +1,63 @@
+program Counting
+  enum Count
+    zero
+    one_more(previous: Count)
+
+  mutual
+    function even
+      takes n: Count
+      returns Bool
+      match n
+        zero => true
+        one_more(previous) => odd(previous)
+
+    function odd
+      takes n: Count
+      returns Bool
+      match n
+        zero => false
+        one_more(previous) => even(previous)
+
+  law even_and_odd_disagree
+    for any n: Count
+    then even(n) is not odd(n)
+    prove by induction on n
+
+  function total
+    takes n: Int
+    returns Int
+    decreases n
+    if n is at most 0
+      0
+    else
+      n + total(n - 1)
+
+  law no_terms
+    for any n: Int
+    when n is at most 0
+    then total(n) is 0
+
+  law add_the_last_term
+    for any n: Int
+    when n is greater than 0
+    then total(n) is n + total(n - 1)
+
+  law sum_of_first_three
+    then total(3) is 6
+
+  function common_divisor
+    takes a: Int
+    takes b: Int
+    returns Int
+    decreases a + b
+    if a is at most 0 or b is at most 0
+      a + b
+    else if a is b
+      a
+    else if a is greater than b
+      common_divisor(a - b, b)
+    else
+      common_divisor(a, b - a)
+
+  law six_and_four_share_two
+    then common_divisor(6, 4) is 2

@@ -1,0 +1,29 @@
+theory Paired Counters
+  # The counters can advance together forever. They must agree at every step.
+  coinductive InSync : Nat -> Nat -> Prop
+    tick (sent : Nat) (saved : Nat) (same : sent is saved) (later : InSync (sent + 1) (saved + 1)) : InSync sent saved
+
+  law every_message_is_saved
+    for any start: Nat
+    then InSync start start
+    coinduct with InSync keeping sent saved where sent is saved
+    introduce sent saved same
+    both
+    use same
+    arithmetic
+    by definition
+
+  law an_empty_count_has_no_messages
+    for any sent: Nat
+    for any saved: Nat
+    given same: sent is saved
+    given empty: saved is 0
+    then sent is 0
+    generalize same
+    induct on sent
+    case zero
+      introduce same
+      by definition
+    case succ n previous
+      introduce same
+      arithmetic

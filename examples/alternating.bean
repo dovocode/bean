@@ -1,0 +1,9 @@
+model Alternating
+  seconds = 0
+  phase = 0
+
+  fair rule tick
+    increase seconds by 1
+    set phase to 1 - phase
+
+  always eventually phase is 1

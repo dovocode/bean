@@ -1,0 +1,27 @@
+# Check the algebra in the descent with Bean's ordinary integer ring rules.
+program Cubic identities
+
+  fn norm(a: Int, b: Int) -> Int
+    a * a - a * b + b * b
+
+  fn cube(x: Int) -> Int
+    x * x * x
+
+  guarantee the_norm_is_a_sum_of_squares (for any a: Int, b: Int)
+    4 * norm(a, b) == (2 * a - b) * (2 * a - b) + 3 * b * b
+
+  guarantee norms_multiply (for any a: Int, b: Int, c: Int, d: Int)
+    norm(a, b) * norm(c, d) == norm(a * c - b * d, a * d + b * c - b * d)
+
+  guarantee rounding_reduces_the_norm (for any r: Int, s: Int, n: Int)
+    2 * (3 * n * n - 4 * norm(r, s)) == 3 * (n * n - 4 * r * r) + 3 * (n * n - 4 * s * s) + 4 * (r + s) * (r + s)
+
+  guarantee split_the_sum (for any r: Int, s: Int)
+    cube(r + s) + cube(2 * s - r) == 9 * s * norm(r, s)
+
+  guarantee difference_of_conjugates (for any r: Int, s: Int)
+    norm(r - (r - s), s - (0 - s)) == 3 * s * s
+
+  # Multiply the square of p + qω by p + qω and take the coefficient of ω.
+  guarantee three_smaller_factors (for any p: Int, q: Int)
+    (p * p - q * q) * q + (2 * p * q - q * q) * (p - q) == 3 * p * q * (p - q)

@@ -1,0 +1,15 @@
+theory Ticket sales
+  # Each pack has three tickets. We can reserve at most 102 tickets.
+  law fill_the_last_row
+    then there is packs: Nat, 3 * packs is greater than 100 and 3 * packs is at most 102
+    ask sales
+
+  law issue_the_next_ticket
+    for any last: Nat
+    then there is ticket: Nat, ticket is greater than last and ticket is at most last + 1
+    ask sales
+
+  # Sell twice as many adult tickets as child tickets.
+  law split_a_booking
+    then there is adults: Nat, there is children: Nat, adults + children is 9 and adults is 2 * children
+    ask sales

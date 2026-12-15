@@ -1,0 +1,20 @@
+model Unbounded Token Bucket
+  for any burst >= 1
+  for any refill >= 1 and refill <= burst
+
+  tokens = burst
+  served = 0
+
+  rule allow request
+    if tokens >= 1
+    then
+      tokens -= 1
+      served += 1
+
+  rule refill tick
+    then tokens = if tokens + refill > burst then burst else tokens + refill
+
+  always tokens >= 0 and tokens <= burst
+  always served >= 0
+  served never decreases
+  never gets stuck

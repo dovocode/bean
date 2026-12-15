@@ -1,0 +1,9 @@
+# Two positive cubes cannot add up to a third cube.
+# Run bean verdict --emit-proof-terms examples/impossible/fermat_frontier.bean
+program Fermat Cubes
+
+  fn cube(x: Int) -> Int
+    x * x * x
+
+  guarantee no_positive_cube_sum (for any a: Int, b: Int, c: Int)
+    (if a > 0 and b > 0 and c > 0 then (cube(a) + cube(b) != cube(c)) else true) == true

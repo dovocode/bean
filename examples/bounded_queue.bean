@@ -1,0 +1,25 @@
+model Unbounded Bounded Queue
+  for any capacity >= 1
+
+  produced = 0
+  consumed = 0
+  queued = 0
+
+  rule enqueue
+    if queued < capacity
+    then
+      produced += 1
+      queued += 1
+
+  rule dequeue
+    if queued > 0
+    then
+      consumed += 1
+      queued -= 1
+
+  always queued >= 0 and queued <= capacity
+  always produced - consumed == queued
+  always consumed >= 0 and consumed <= produced
+  produced never decreases
+  consumed never decreases
+  never gets stuck

@@ -1,0 +1,13 @@
+theory Square garden
+  # Growing a square by one row and one column adds one shared corner.
+  function tiles
+    takes side: Nat
+    returns Nat
+    match side
+      zero => 0
+      one more than previous => tiles previous + 2 * previous + 1
+
+  law count_tiles
+    for any side: Nat
+    then tiles side is side * side
+    ask gardener

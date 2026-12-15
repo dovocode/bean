@@ -1,0 +1,83 @@
+# Full-parity showcase (Lean + Coq + Bend v2) in plain English:
+#   1. Value-indexed dependent types: `InRange(lo, hi)` and `SizedList<T>(n)`
+#   2. Mutual structural recursion: `is_even` / `is_odd` with inductive proofs
+#   3. Kernel-verified pure GPU WGSL kernels (`bean emit wgsl ...`)
+#   4. Isolated `io fn` side effects (`print`) barred from pure code and proofs
+#
+# Try:
+#   bean verdict examples/solved/full_parity_showcase.bean --show-proof
+#   bean run examples/solved/full_parity_showcase.bean "report_metrics(10)"
+#   bean emit wgsl examples/solved/full_parity_showcase.bean
+
+program FullParityShowcase
+  enum Nat
+    Zero
+    Succ(pred: Nat)
+
+  enum List<T>
+    Nil
+    Cons(head: T, tail: List<T>)
+
+  fn list_len<T>(xs: List<T>) -> Int
+    match xs
+      Nil => 0
+      Cons(_, rest) => 1 + list_len(rest)
+
+  fn append<T>(xs: List<T>, ys: List<T>) -> List<T>
+    match xs
+      Nil => ys
+      Cons(h, t) => Cons(h, append(t, ys))
+
+  law list_len_append<T> (for any xs: List<T>, ys: List<T>):
+    list_len(append(xs, ys)) == list_len(xs) + list_len(ys)
+    prove by induction on xs
+
+  # 1. Value-indexed dependent types
+  type InRange(lo: Int, hi: Int) = Int where it >= lo and it <= hi
+  type SizedList<T>(n: Int) = List<T> where list_len(it) == n
+
+  fn clamp(lo: Int, hi: Int, x: Int) -> InRange(lo, hi)
+    requires lo <= hi
+    if x < lo then lo else if x > hi then hi else x
+
+  fn vec_append<T>(n: Int, m: Int, xs: SizedList<T>(n), ys: SizedList<T>(m)) -> SizedList<T>(n + m)
+    append(xs, ys)
+
+  # 2. Mutual structural recursion (checked for joint structural termination)
+  mutual
+    fn is_even(n: Nat) -> Bool
+      match n
+        Zero => true
+        Succ(k) => is_odd(k)
+
+    fn is_odd(n: Nat) -> Bool
+      match n
+        Zero => false
+        Succ(k) => is_even(k)
+
+  law even_not_odd (for any n: Nat):
+    is_even(n) == not is_odd(n)
+    prove by induction on n
+
+  law odd_not_even (for any n: Nat):
+    is_odd(n) == not is_even(n)
+    prove by induction on n
+
+  # 3. Pure scalar functions (compiled to CPU Rust/Go/TS AND WebGPU WGSL shaders)
+  fn double_plus_one(x: Int) -> Int
+    x * 2 + 1
+
+  fn sum_pair(a: Int, b: Int) -> Int
+    a + b
+
+  law double_plus_one_monotone (for any a: Int, b: Int):
+    when a <= b
+    double_plus_one(a) <= double_plus_one(b)
+
+  # 4. Isolated IO effects (strictly forbidden inside pure `fn` or `law` proofs)
+  io fn report_metrics(x: Int) -> Int
+    print "Running verified parallel pipeline"
+    let a, b = parallel(double_plus_one(x), double_plus_one(x + 1))
+    let total = sum_pair(a, b)
+    print "Combined score:", total
+    total

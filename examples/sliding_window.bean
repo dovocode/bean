@@ -1,0 +1,25 @@
+model Unbounded Sliding Window
+  for any window >= 1
+
+  sent = 0
+  acked = 0
+  unacked = 0
+
+  rule send packet
+    if unacked < window
+    then
+      sent += 1
+      unacked += 1
+
+  rule receive ack
+    if unacked > 0
+    then
+      acked += 1
+      unacked -= 1
+
+  always unacked >= 0 and unacked <= window
+  always sent - acked == unacked
+  always acked >= 0 and acked <= sent
+  sent never decreases
+  acked never decreases
+  never gets stuck

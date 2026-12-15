@@ -1,0 +1,22 @@
+# Abstract job broker specification refined by `fifo_broker.bean` (including liveness preservation).
+
+model AbstractBroker
+  pending starts at 0
+  accepting starts at 1
+
+  action enqueue
+    when accepting == 1
+    when pending < 3
+    increase pending by 1
+
+  action close intake
+    when accepting == 1
+    set accepting to 0
+
+  fair action process
+    when pending > 0
+    decrease pending by 1
+
+  always pending >= 0 and pending <= 3
+  whenever accepting == 0, eventually always pending == 0
+  whenever accepting == 0 and pending > 0, eventually pending == 0

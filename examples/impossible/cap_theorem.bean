@@ -1,0 +1,48 @@
+# IMPOSSIBLE THEORY 1: The CAP Theorem (Brewer / Gilbert-Lynch)
+#
+# Claimed goal: Keep BOTH halves of a partitioned cluster Available for writes
+# AND Linearizably Consistent (both sides agree on the committed value).
+#
+# Run: bean check examples/impossible/cap_theorem.bean
+# Result: Bean disproves this with the shortest split-brain trace.
+model CAP Theorem Impossibility
+  enum Link: connected, partitioned
+  enum Status: waiting, served
+
+  link: Link = connected
+
+  west status: Status = waiting
+  west value = 0
+
+  east status: Status = waiting
+  east value = 0
+
+  rule network splits
+    if link is connected
+    then link = partitioned
+
+  # When connected, a write replicates atomically to both sides
+  rule synced write one
+    if link is connected and west status is waiting and east status is waiting
+    then
+      west value = 1
+      east value = 1
+      west status = served
+      east status = served
+
+  # Availability under partition: west must answer its client without east
+  rule west accepts write while partitioned
+    if link is partitioned and west status is waiting
+    then
+      west value = 1
+      west status = served
+
+  # Availability under partition: east must answer its client without west
+  rule east accepts write while partitioned
+    if link is partitioned and east status is waiting
+    then
+      east value = 2
+      east status = served
+
+  # Impossible promise: Consistency + Availability + Partition Tolerance all at once
+  whenever west status is served and east status is served, west value == east value

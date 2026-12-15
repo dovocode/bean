@@ -1,0 +1,27 @@
+program Customer orders
+  function accepted
+    takes customer: Int
+    takes packs: Int
+    takes approved: fn(Int, Int) -> Bool
+    returns Bool
+    packs is at least 36 and approved(customer, packs)
+
+  law reasons_to_decline
+    for any approved: fn(Int, Int) -> Bool
+    for any customer: Int
+    for any packs: Int
+    then accepted(customer, packs, approved) is not (packs is less than 36 or not approved(customer, packs))
+
+  law approval_is_required
+    for any approved: fn(Int, Int) -> Bool
+    for any customer: Int
+    for any packs: Int
+    when accepted(customer, packs, approved)
+    then approved(customer, packs) is true
+
+  law minimum_order
+    for any approved: fn(Int, Int) -> Bool
+    for any customer: Int
+    for any packs: Int
+    when accepted(customer, packs, approved)
+    then packs is at least 36

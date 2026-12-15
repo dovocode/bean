@@ -1,0 +1,77 @@
+program Verified Stack Compiler
+
+  enum Expr
+    lit(val: Int)
+    add(left: Expr, right: Expr)
+    sub(left: Expr, right: Expr)
+    neg(inner: Expr)
+
+  enum Instr
+    push(val: Int)
+    add
+    sub
+    neg
+
+  enum Code
+    empty
+    step(head: Instr, tail: Code)
+
+  enum Stack
+    empty
+    push(top: Int, rest: Stack)
+
+  parallel fn eval(e: Expr) -> Int
+    match e
+      lit(v)    => v
+      add(l, r) => eval(l) + eval(r)
+      sub(l, r) => eval(l) - eval(r)
+      neg(x)    => -eval(x)
+
+  fn code_append(a: Code, b: Code) -> Code
+    match a
+      Code.empty      => b
+      Code.step(h, t) => Code.step(h, code_append(t, b))
+
+  # Compile an expression tree into stack-machine instructions
+  fn compile(e: Expr) -> Code
+    match e
+      Expr.lit(v)    => Code.step(Instr.push(v), Code.empty)
+      Expr.add(l, r) => code_append(compile(l), code_append(compile(r), Code.step(Instr.add, Code.empty)))
+      Expr.sub(l, r) => code_append(compile(l), code_append(compile(r), Code.step(Instr.sub, Code.empty)))
+      Expr.neg(x)    => code_append(compile(x), Code.step(Instr.neg, Code.empty))
+
+  # Stack-machine virtual machine steps
+  fn exec_add(s: Stack) -> Stack
+    match s
+      Stack.push(b, Stack.push(a, tail)) => Stack.push(a + b, tail)
+      _                                  => Stack.empty
+
+  fn exec_sub(s: Stack) -> Stack
+    match s
+      Stack.push(b, Stack.push(a, tail)) => Stack.push(a - b, tail)
+      _                                  => Stack.empty
+
+  fn exec_neg(s: Stack) -> Stack
+    match s
+      Stack.push(a, tail) => Stack.push(-a, tail)
+      _                   => Stack.empty
+
+  fn exec_instr(ins: Instr, s: Stack) -> Stack
+    match ins
+      Instr.push(v) => Stack.push(v, s)
+      Instr.add     => exec_add(s)
+      Instr.sub     => exec_sub(s)
+      Instr.neg     => exec_neg(s)
+
+  fn exec(code: Code, s: Stack) -> Stack
+    match code
+      Code.empty        => s
+      Code.step(ins, r) => exec(r, exec_instr(ins, s))
+
+  # Running two joined programs is the same as running them one after the other
+  guarantee exec_append (for any c1: Code, c2: Code, s: Stack)
+    exec(code_append(c1, c2), s) == exec(c2, exec(c1, s))
+
+  # Compiling and running any expression always pushes eval(e) onto the stack
+  guarantee compiler_correct (for any e: Expr, s: Stack)
+    exec(compile(e), s) == Stack.push(eval(e), s)

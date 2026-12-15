@@ -1,0 +1,35 @@
+# Concrete bounded FIFO job broker (TLA+ sequences + conditional persistence + liveness refinement)
+#
+# Try:
+#   bean check examples/solved/fifo_broker.bean
+#   bean refine examples/solved/fifo_broker.bean examples/solved/abstract_broker.bean --map "pending = length of jobs" --check-liveness
+
+model FifoBroker
+  enum Job: normal, urgent
+
+  queue jobs of Job max 3
+  accepting starts at 1
+  last served: Job = normal
+
+  action enqueue normal
+    when accepting == 1
+    when jobs is not full
+    push normal to jobs
+
+  action enqueue urgent
+    when accepting == 1
+    when jobs is not full
+    push urgent to jobs
+
+  action close intake
+    when accepting == 1
+    set accepting to 0
+
+  fair action process next
+    when jobs is not empty
+    set last served to front of jobs
+    pop jobs
+
+  always length of jobs >= 0 and length of jobs <= 3
+  whenever accepting == 0, eventually always jobs is empty
+  whenever accepting == 0 and jobs is not empty, eventually jobs is empty

@@ -1,0 +1,10 @@
+theory Screen size
+  function diagonal_squared
+    takes width: Nat
+    takes height: Nat
+    returns Nat
+    width * width + height * height
+
+  law measure_the_screen
+    then there is diagonal: Nat, diagonal * diagonal is diagonal_squared 12 5
+    ask measure

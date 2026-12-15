@@ -1,0 +1,40 @@
+theory Pricing rules
+
+  data Quotes (Basic: Type) (Premium: Type): Type
+    keep (basic: Basic) (premium: Premium): Quotes Basic Premium
+
+  function extra
+    takes n: Nat
+    returns Nat
+    n + 1
+
+  function double
+    takes n: Nat
+    returns Nat
+    2 * n
+
+  # Each price rule determines the number of possible tickets.
+  function quote
+    infer Ticket: (Nat -> Nat) -> Nat -> Type
+    takes basic: for every n: Nat, Ticket extra n
+    takes premium: for every n: Nat, Ticket double n
+    takes users: Nat
+    returns Quotes (Ticket extra users) (Ticket double users)
+    Quotes.keep (basic users) (premium users)
+
+  law six_users
+    then quote (fun x => Fin.last (x + 1)) (fun y => Fin.last (2 * y)) 6 is Quotes.keep (Fin.last 7) (Fin.last 12)
+    by definition
+
+  # Double the price before adding a fee, or add the fee first.
+  function combined
+    infer Ticket: (Nat -> Nat) -> (Nat -> Nat) -> Nat -> Type
+    takes basic: for every n: Nat, Ticket extra double n
+    takes premium: for every n: Nat, Ticket double extra n
+    takes users: Nat
+    returns Quotes (Ticket extra double users) (Ticket double extra users)
+    Quotes.keep (basic users) (premium users)
+
+  law order_matters
+    then combined (fun x => Fin.last (2 * x + 1)) (fun y => Fin.last (2 * (y + 1))) 6 is Quotes.keep (Fin.last 13) (Fin.last 14)
+    by definition

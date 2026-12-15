@@ -1,0 +1,38 @@
+# IMPOSSIBLE THEORY 6: Cantor's Diagonalization / Russell's Barber Paradox
+#
+# Suppose someone claims there is a "barber" (or surjective index `r`) in a 3-element
+# universe whose row matches the flipped diagonal `not table(x, x)` for every person `x`.
+#
+# Run: bean prove examples/impossible/cantor_barber.bean
+# Result: Bean immediately disproves the existence of such a row with the exact
+#         diagonal counterexample (`x = r`, where `table(r, r) != not table(r, r)`).
+program Cantor and Barber Impossibility
+
+  enum Person
+    alice
+    bob
+    carol
+
+  # An arbitrary "who shaves whom" table (3x3 boolean matrix)
+  fn shaves(barber: Person, client: Person) -> Bool
+    match barber
+      alice => match client
+        alice => true
+        bob   => false
+        carol => true
+      bob => match client
+        alice => false
+        bob   => false
+        carol => true
+      carol => match client
+        alice => true
+        bob   => true
+        carol => false
+
+  # The diagonal property: "does NOT shave themselves"
+  fn does_not_shave_self(p: Person) -> Bool
+    not shaves(p, p)
+
+  # Impossible claim: Alice is the Russell Barber (shaves everyone who doesn't shave themselves)
+  guarantee alice_is_russell_barber (for any p: Person)
+    shaves(alice, p) == does_not_shave_self(p)

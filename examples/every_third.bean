@@ -1,0 +1,57 @@
+program Every third row
+  enum Rows<A, B>
+    empty
+    row(item: A, label: B, tail: Rows<A, B>)
+
+  function charge_invoice
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  mutual
+    function first<Item, Label>
+      takes template pay: fn(Item) -> Int
+      takes template approved: fn(Label) -> Bool
+      takes rows: Rows<Item, Label>
+      returns Int
+      match rows
+        empty => 0
+        row(_, _, tail) => second(pay, approved, tail)
+
+    function second<A, B>
+      takes template pay: fn(A) -> Int
+      takes template approved: fn(B) -> Bool
+      takes rows: Rows<A, B>
+      returns Int
+      match rows
+        empty => 0
+        row(_, _, tail) => third(approved, pay, tail)
+
+    function third<Flag, Value>
+      takes template approved: fn(Flag) -> Bool
+      takes template pay: fn(Value) -> Int
+      takes rows: Rows<Value, Flag>
+      returns Int
+      match rows
+        empty => 0
+        row(item, label, tail) =>
+          let paid = if approved(label) then pay(item) else 0
+          paid + first(pay, approved, tail)
+
+  function pay_thirds
+    takes invoices: Rows<Int, Bool>
+    returns Int
+    first(amount => if amount is greater than 0 then charge_invoice(amount) else 0, flag => flag, invoices)
+
+  function six_bills
+    takes third_approved: Bool
+    returns Rows<Int, Bool>
+    let last_three = row(8, true, row(9, true, row(11, true, empty)))
+    row(3, true, row(5, true, row(7, third_approved, last_three)))
+
+  law pay_the_third_and_sixth
+    then pay_thirds(six_bills(true)) is 18
+
+  law skip_the_unapproved_third_bill
+    then pay_thirds(six_bills(false)) is 11

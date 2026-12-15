@@ -1,0 +1,20 @@
+name: Native ARM64 verification
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      RUST_BACKTRACE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run native ARM64 Linux verification
+        run: |
+          test "${RUNNER_ARCH:-}" = ARM64
+          bash tests/native-arm64.sh

@@ -1,0 +1,7 @@
+theory Adding a border
+  # Add one row and one column. Count the new corner only once.
+  law extra_tiles
+    for any width: Nat
+    for any height: Nat
+    then there is extra: Nat, width * height + extra is (width + 1) * (height + 1)
+    ask layout

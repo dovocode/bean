@@ -1,0 +1,29 @@
+theory Comparing callbacks
+
+  # A wrapper that passes the key straight through is the same lookup.
+  law forwarding_keeps_the_lookup
+    for any Key: Type
+    for any Value: Key -> Type
+    for any lookup: for every key: Key, Value key
+    then lookup is (fun key: Key => lookup key)
+    prove automatically
+
+  # The two assignments give us equality of the callbacks themselves.
+  law saving_keeps_the_callback
+    for any original: Nat -> Nat
+    for any copy: Nat -> Nat
+    for any saved: Nat -> Nat
+    given copied: original is copy
+    given stored: copy is saved
+    then original is saved
+    prove automatically
+
+  # To check the final prices, compare the outputs for each item.
+  law discounts_keep_prices_equal
+    for any Item: Type
+    for any listed: Item -> Nat
+    for any charged: Item -> Nat
+    for any discount: Nat -> Nat
+    given same_price: for every item: Item, listed item is charged item
+    then for every item: Item, discount (listed item) is discount (charged item)
+    prove automatically

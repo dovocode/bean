@@ -1,0 +1,53 @@
+model Raft Leader Election
+  const max term = 2
+  enum Role: follower, candidate, leader
+
+  group nodes (1..3)
+    role: Role = follower
+    term = 0
+    voted for = 0
+    votes = 0
+
+  rule start election (for n in nodes)
+    if n.role is follower and n.term < max term
+    then
+      n.role = candidate
+      n.term += 1
+      n.voted for = n
+      n.votes = 1
+
+  rule grant vote (for voter, cand in nodes)
+    if
+      voter != cand
+      cand.role is candidate
+      voter.term < cand.term or (voter.term == cand.term and voter.voted for == 0)
+    then
+      voter.term = cand.term
+      voter.role = follower
+      voter.voted for = cand
+      voter.votes = 0
+      cand.votes += 1
+
+  rule win election (for n in nodes)
+    if n.role is candidate and n.votes * 2 > 3
+    then n.role = leader
+
+  rule step down on higher term (for n, other in nodes)
+    if n != other and other.term > n.term
+    then
+      n.term = other.term
+      n.role = follower
+      n.voted for = 0
+      n.votes = 0
+
+  # Election Safety: at most one leader can ever be elected in the same term
+  never two nodes (a, b) with
+    a.role is leader
+    and b.role is leader
+    and a.term == b.term
+
+  # Quorum Justification: every leader holds a strict majority of votes
+  for every n in nodes: whenever n.role is leader, n.votes * 2 > 3
+
+  # Term Monotonicity: a node's term number never goes backward
+  for every n in nodes: n.term never decreases

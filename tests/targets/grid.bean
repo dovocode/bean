@@ -1,0 +1,25 @@
+model Bounded Grid
+  width is 127
+  x starts at 0
+  y starts at 0
+
+  action right
+    when x < width
+    increase x by 1
+
+  action down
+    when y < width
+    increase y by 1
+
+  action left
+    when x > 0
+    decrease x by 1
+
+  action up
+    when y > 0
+    decrease y by 1
+
+  always x >= 0
+  always x <= width
+  always y >= 0
+  always y <= width

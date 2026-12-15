@@ -1,0 +1,85 @@
+theory Inferred Calls
+  universe u
+  universe v
+
+  data Entry (Key : Type u) (Value : Key -> Type v) : Key -> Type (max u v)
+    store (key : Key) (value : Value key) : Entry Key Value key
+
+  # All three details are already in the entry.
+  function read_entry
+    infer Key: Type u
+    infer Value: Key -> Type v
+    infer key: Key
+    takes entry: Entry Key Value key
+    returns Value key
+    match entry
+      Entry.store stored value => value
+
+  function example_entry
+    returns Entry Nat (fun k: Nat => Fin (k + 1)) 3
+    Entry.store 3 (Fin.last 3)
+
+  function keep
+    infer T: Type u
+    takes item: T
+    returns T
+    item
+
+  function attach_key
+    takes Key: Type u
+    takes Value: Key -> Type v
+    takes lookup: for every k: Key, Value k
+    returns Key -> (pair k: Key, Value k)
+    fun key => pack key with keep (lookup key)
+
+  law reading_preserves_the_record
+    for any Key: Type u
+    for any Value: Key -> Type v
+    for any key: Key
+    for any entry: Entry Key Value key
+    then entry is Entry.store key (read_entry entry)
+    induct on entry
+    case store stored value
+      by definition
+
+  law reading_the_example
+    then read_entry example_entry is Fin.last 3
+    by definition
+
+  law keep_preserves_the_type
+    then keep Nat is Nat
+    by definition
+
+  # The last argument gives the input type for the callback.
+  function twice
+    infer T: Type u
+    takes change: T -> T
+    takes item: T
+    returns T
+    change (change item)
+
+  law two_increments
+    then twice (fun n => n + 1) 3 is 5
+    by definition
+
+  # The output type of the callback depends on its input.
+  function sample
+    infer Value: Nat -> Type
+    takes lookup: for every index: Nat, Value index
+    takes pos: Nat
+    returns Value pos
+    lookup pos
+
+  law sample_at_three
+    then sample (fun n => Fin.last n) 3 is Fin.last 3
+    by definition
+
+  law keep_item
+    infer T: Type u
+    for any item: T
+    then keep item is item
+    by definition
+
+  law keep_four
+    then keep 4 is 4
+    use keep_item 4

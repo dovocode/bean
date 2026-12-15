@@ -1,0 +1,44 @@
+theory Delivery
+
+  # Try the same rules again on each smaller goal.
+  tactic follow_facts
+    search
+      assumption
+      both
+      left
+      right
+      apply any fact
+
+  law delivered_and_logged
+    for any paid: Prop
+    for any sent: Prop
+    for any delivered: Prop
+    for any logged: Prop
+    given receipt: paid
+    given send: paid implies sent
+    given deliver: sent implies delivered
+    given record: delivered implies logged
+    then delivered and logged
+    using follow_facts
+
+  law invite_or_pay
+    for any paid: Prop
+    for any invited: Prop
+    for any registered: Prop
+    given registration: registered
+    given invite: registered implies invited
+    then paid or invited
+    using follow_facts
+
+  # Try the available numbers as witnesses. Only one has a receipt.
+  law find_a_receipt
+    for any received: Nat -> Prop
+    for any first: Nat
+    for any second: Nat
+    given receipt: received second
+    given newer: second is greater than first
+    then there is number: Nat, received number and number is greater than first
+    search
+      assumption
+      both
+      choose any value

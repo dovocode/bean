@@ -1,0 +1,31 @@
+theory Storage plans
+  data Plans (A: Type) (B: Type) (C: Type): Type
+    list (basic: A) (plus: B) (premium: C): Plans A B C
+
+  # Keep the functions so we can supply the user count later.
+  function plans
+    infer Plan: Nat -> Type
+    takes basic: Plan 0
+    takes plus: Plan 1
+    takes premium: Plan 2
+    returns Plans (Plan 0) (Plan 1) (Plan 2)
+    Plans.list basic plus premium
+
+  function basic
+    takes users: Nat
+    returns Fin (users + 1 + 1)
+    Fin.last (users + 1)
+
+  function plus
+    takes users: Nat
+    returns Fin (users + 3 + 1)
+    Fin.last (users + 3)
+
+  function premium
+    takes users: Nat
+    returns Fin (users + 5 + 1)
+    Fin.last (users + 5)
+
+  law keep_all_plans
+    then plans basic plus premium is Plans.list basic plus premium
+    by definition

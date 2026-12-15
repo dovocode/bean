@@ -1,0 +1,49 @@
+model Boundary Workflow
+  stage starts at 0
+  left value starts at -2147483648
+  right value starts at 2147483647
+  balance starts at -1
+
+  action open left
+    when stage == 0
+    when left value < right value
+    set stage to 1
+    increase left value by 1
+    increase balance by 1
+
+  action never enabled
+    when stage < 0
+    set stage to 3
+
+  action swap bounds
+    when stage == 0
+    set left value to right value
+    set right value to left value
+
+  action settle
+    when stage == 1
+    set stage to 2
+    set left value to -7
+    set right value to 11
+    decrease balance by 2
+
+  action open right
+    when stage == 0
+    when left value < right value
+    set stage to 1
+    set left value to right value
+    set right value to left value
+    increase balance by 1
+
+  action finish
+    when stage == 2
+    set stage to 3
+    set left value to balance
+    increase balance by left value
+
+  action hold position
+    when stage < 3
+    set balance to balance
+
+  always stage >= 0
+  always stage <= 3

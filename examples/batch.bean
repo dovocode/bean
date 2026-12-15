@@ -1,0 +1,18 @@
+program Batch
+  function double
+    takes value: Int
+    returns Int
+    ensures result is value + value
+    value * 2
+
+  function total
+    takes left: Int
+    takes right: Int
+    returns Int
+    left + right
+
+  function product
+    takes left: Int
+    takes right: Int
+    returns Int
+    left * right

@@ -1,0 +1,81 @@
+# IMPOSSIBLE THEORY 3: Byzantine Generals with 3 Nodes & 1 Traitor (n = 3f)
+#
+# Lamport, Shostak, and Pease (1982) proved Byzantine Agreement requires at least
+# 3f + 1 generals (4 nodes for 1 traitor). With only 3 generals (1 Commander +
+# 2 Lieutenants) and 1 traitor, a loyal lieutenant cannot tell whether the
+# Commander lied or the other Lieutenant lied.
+#
+# Run: bean check examples/impossible/byzantine_3f.bean
+# Result: Bean constructs the exact equivocation trace breaking loyal agreement.
+model Byzantine Three Generals Impossibility
+  enum Order: none, attack, retreat
+  enum Role: loyal, traitor
+
+  # Exactly 1 of the 3 generals may be a traitor (Commander OR Lieutenant 2)
+  commander role: Role = loyal
+  lt2 role: Role = loyal
+  traitor chosen = 0
+
+  # Messages received by Lieutenant 1 (always loyal) and Lieutenant 2
+  lt1 from cmd: Order = none
+  lt2 from cmd: Order = none
+  lt1 from lt2: Order = none
+  lt2 from lt1: Order = none
+
+  lt1 decision: Order = none
+  lt2 decision: Order = none
+
+  # Adversary picks either the Commander or Lieutenant 2 as the single traitor
+  rule commander is traitor
+    if traitor chosen == 0
+    then
+      commander role = traitor
+      traitor chosen = 1
+
+  rule lt2 is traitor
+    if traitor chosen == 0
+    then
+      lt2 role = traitor
+      traitor chosen = 1
+
+  # Loyal Commander sends the same order (attack) to both lieutenants
+  rule loyal commander sends attack
+    if traitor chosen == 1 and commander role is loyal and lt1 from cmd is none
+    then
+      lt1 from cmd = attack
+      lt2 from cmd = attack
+
+  # Traitor Commander equivocates: tells Lt1 "attack" and Lt2 "retreat"
+  rule traitor commander equivocates
+    if traitor chosen == 1 and commander role is traitor and lt1 from cmd is none
+    then
+      lt1 from cmd = attack
+      lt2 from cmd = retreat
+
+  # Round 2: Lieutenants relay what they heard
+  rule lt1 relays honestly
+    if lt1 from cmd is not none and lt2 from lt1 is none
+    then lt2 from lt1 = lt1 from cmd
+
+  rule loyal lt2 relays honestly
+    if lt2 role is loyal and lt2 from cmd is not none and lt1 from lt2 is none
+    then lt1 from lt2 = lt2 from cmd
+
+  rule traitor lt2 lies to lt1
+    if lt2 role is traitor and lt2 from cmd is not none and lt1 from lt2 is none
+    then lt1 from lt2 = retreat
+
+  # Decision rule: a loyal lieutenant MUST obey a loyal commander (so when Lt1 hears
+  # "attack" from Commander and "retreat" from Lt2, Lt1 MUST decide "attack" in case
+  # Lt2 is the traitor!). Symmetrically, loyal Lt2 obeys Commander's order ("retreat").
+  rule lt1 decides
+    if lt1 from cmd is not none and lt1 from lt2 is not none and lt1 decision is none
+    then lt1 decision = lt1 from cmd
+
+  rule loyal lt2 decides
+    if lt2 role is loyal and lt2 from cmd is not none and lt2 from lt1 is not none and lt2 decision is none
+    then lt2 decision = lt2 from cmd
+
+  # Impossible promise: both loyal lieutenants always reach the SAME decision
+  whenever lt2 role is loyal and lt1 decision is not none and lt2 decision is not none,
+    lt1 decision == lt2 decision

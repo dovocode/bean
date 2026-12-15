@@ -1,0 +1,14 @@
+laws Split a Bill
+  type Positive = Int where it is greater than 0
+  type AtLeast(minimum: Int) = Int where it is at least minimum
+
+  law both_pay
+    for any total: Int
+    when total is at least 2
+    there is first: Positive
+    there is second: AtLeast(first)
+    where first + second is total
+
+  proof both_pay
+    witness first = 1
+    witness second = total - first

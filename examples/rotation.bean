@@ -1,0 +1,10 @@
+model Rotation
+  seconds = 0
+  phase = 0
+
+  fair rule tick
+    increase seconds by 1
+    set phase to if phase is 4 then 0 else phase + 1
+
+  on every run
+    always eventually phase is 3

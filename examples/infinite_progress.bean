@@ -1,0 +1,37 @@
+theory Infinite Progress
+  # The count can grow forever. No largest time or count is needed.
+  law every_target_is_reached
+    for any count: Nat -> Nat
+    for any target: Nat
+    given growing: over time t: always (count (t + 1) is greater than count t)
+    then over time t: always eventually (count t is at least target)
+    have bound: for every n: Nat, count n is at least n
+      introduce n
+      induct on n
+      case zero
+        arithmetic
+      case succ n previous
+        specialize growing n (Nat.zero_le n)
+        arithmetic
+    introduce start afterZero
+    choose start + target
+    both
+    arithmetic
+    specialize bound (start + target)
+    arithmetic
+
+  law time_reaches_the_deadline
+    for any deadline: Nat
+    then over time t: t is less than deadline until t is deadline
+    choose deadline
+    both
+    arithmetic
+    both
+    by definition
+    introduce earlier start beforeDeadline
+    use beforeDeadline
+
+  law one_step_moves_time_forward
+    then over time t: always (t is at least 3 implies next t is at least 4)
+    introduce now start late
+    arithmetic

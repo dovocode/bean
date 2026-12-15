@@ -1,0 +1,16 @@
+model Unbounded Seat Booking
+  for any capacity >= 0
+
+  seats taken = 0
+
+  rule reserve
+    if seats taken < capacity
+    then seats taken += 1
+
+  rule cancel
+    if seats taken > 0
+    then seats taken -= 1
+
+  always seats taken <= capacity
+  always seats taken >= 0
+  never gets stuck unless capacity == 0

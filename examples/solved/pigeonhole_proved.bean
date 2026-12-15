@@ -1,0 +1,31 @@
+# SOLVED 4: Unbounded Pigeonhole Principle — Positively Proved for ALL holes >= 1!
+#
+# In examples/impossible/pigeonhole.bean we tried to break Pigeonhole and Bean
+# disproved us. Here we state the Pigeonhole Principle itself and Bean PROVES it
+# symbolically for EVERY possible number of holes from 1 to infinity!
+#
+# Run: bean prove examples/solved/pigeonhole_proved.bean
+model Unbounded Pigeonhole Proved
+  for any holes >= 1
+
+  pigeons placed = 0
+  occupied holes = 0
+
+  rule place in empty hole
+    if pigeons placed < holes + 1 and occupied holes < holes
+    then
+      pigeons placed += 1
+      occupied holes += 1
+
+  rule place in already occupied hole
+    if pigeons placed < holes + 1 and occupied holes == holes
+    then pigeons placed += 1
+
+  # Capacity & accounting invariants
+  always occupied holes >= 0 and occupied holes <= holes
+  always pigeons placed >= occupied holes and pigeons placed <= holes + 1
+
+  # THE PIGEONHOLE PRINCIPLE (proved for ALL holes >= 1 to infinity!):
+  # Once all (holes + 1) pigeons are placed, there are strictly more pigeons than
+  # occupied holes, so at least two pigeons MUST share a hole!
+  whenever pigeons placed == holes + 1, pigeons placed > occupied holes

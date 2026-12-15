@@ -1,0 +1,15 @@
+# Abstract Single-Counter Bounded Queue (refinement target for two_lane_queue.bean)
+model Abstract Queue
+  const capacity = 4
+  queued = 0
+
+  rule enqueue
+    if queued < capacity
+    then queued += 1
+
+  rule dequeue
+    if queued > 0
+    then queued -= 1
+
+  always queued >= 0 and queued <= capacity
+  never gets stuck

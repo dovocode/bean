@@ -1,0 +1,20 @@
+model Two clocks
+  for any limit >= 1
+  east = 0
+  west = 0
+
+  fair rule tick east
+    increase east by 1
+  fair rule tick west
+    increase west by 1
+
+  fair rule reset east
+    when east is at least limit
+    set east to 0
+  fair rule reset west
+    when west is at least limit
+    set west to 0
+
+  # Each clock returns to zero on its own schedule.
+  on every run
+    (always eventually east is 0) and (always eventually west is 0)

@@ -1,0 +1,18 @@
+program Forward
+  enum List
+    empty
+    item(value: Int, rest: List)
+
+  parallel function after_last
+    takes orders: List
+    takes fallback: Int
+    returns Int
+    match orders
+      empty => fallback
+      item(_, rest) => after_last(rest, fallback)
+
+  law fallback_is_unchanged
+    for any orders: List
+    for any fallback: Int
+    then after_last(orders, fallback) is fallback
+    prove by induction on orders

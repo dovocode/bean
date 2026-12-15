@@ -1,0 +1,43 @@
+program Optional payments
+  enum Option<T>
+    some(value: T)
+    none
+
+  enum Envelope<T>
+    received(contents: Option<T>)
+
+  function apply_if_present<T>
+    takes payment: fn(T) -> Int
+    takes envelope: Envelope<T>
+    returns Int
+    match envelope
+      received(some(value)) => payment(value)
+      received(none) => 0
+
+  function charge
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  function pay
+    takes invoice: Option<Int>
+    returns Int
+    apply_if_present(amount => if amount is greater than 0 then charge(amount) else 0, received(invoice))
+
+  law positive_amount_is_paid
+    for any amount: Int
+    when amount is greater than 0
+    then pay(some(amount)) is amount
+
+  function pay_if_approved
+    takes approval: Option<Bool>
+    returns Int
+    apply_if_present(approved => if approved then charge(1) else 0, received(approval))
+
+  law approval_pays_one
+    for any approved: Bool
+    then pay_if_approved(some(approved)) is (if approved then 1 else 0)
+
+  law missing_invoice_costs_nothing
+    then pay(none) is 0

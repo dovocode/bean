@@ -1,0 +1,23 @@
+program Tickets
+  single-use enum Ticket
+    fresh(id: Int)
+
+  enum Envelope
+    sealed(ticket: Ticket)
+
+  function redeem
+    takes envelope: Envelope
+    returns Int
+    match envelope
+      sealed(ticket) => match ticket
+        fresh(id) => id
+
+  function deliver<single-use T>
+    takes value: T
+    returns T
+    value
+
+  function use_once
+    takes envelope: Envelope
+    returns Int
+    redeem(deliver(envelope))

@@ -1,0 +1,8 @@
+stage|left value|right value|balance
+open left|never enabled|swap bounds|settle|open right|finish|hold position
+start   |0 -2147483648 2147483647 -1 |left - swapped - right - start
+swapped |0 2147483647 -2147483648 -1 |- - start - - - swapped
+left    |1 -2147483647 2147483647 0  |- - - settled - - left
+right   |1 2147483647 -2147483648 0  |- - - settled - - right
+settled |2 -7 11 -2                 |- - - - - finished settled
+finished|3 -2 11 -9                 |- - - - - - -

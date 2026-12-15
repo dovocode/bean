@@ -1,0 +1,122 @@
+# SOLVED 6: All Lean + Coq + Bend Edges in One Verified Program
+#
+# Demonstrates:
+#   1. Positive Impossibility Proofs (Russell's Barber, Odd != Even for ALL integers)
+#   2. Relational & Precondition Guarantees (`when`, `!=`, `>`, `>=`)
+#   3. Coq/Lean Well-Founded Recursion (`decreases` verified statically by QF_LIA SMT)
+#   4. Bend Higher-Order Parallel Functions (`fn(Int) -> Int`) proved for ALL `f`
+#   5. Coq-style Proof Certificates (`bean prove --show-proof`)
+#
+# Run:
+#   bean prove --show-proof examples/solved/lean_coq_bend_edges.bean
+#   bean run examples/solved/lean_coq_bend_edges.bean "gcd(1071, 462)"
+#   bean run examples/solved/lean_coq_bend_edges.bean "range_tree(1, 16384) |> tree_map(square) |> tree_sum" --verify-parallel
+program Lean Coq and Bend Edges
+
+  enum Person
+    alice
+    bob
+    carol
+
+  enum Tree
+    leaf(val: Int)
+    node(left: Tree, right: Tree)
+
+  # ---- 1. Positive Impossibility Proof: Russell's Barber Paradox ----
+  fn shaves(barber: Person, client: Person) -> Bool
+    match barber
+      alice => match client
+        alice => true
+        bob   => false
+        carol => true
+      bob => match client
+        alice => false
+        bob   => false
+        carol => true
+      carol => match client
+        alice => true
+        bob   => true
+        carol => false
+
+  # PROVED POSITIVELY: NO person in the universe can satisfy the Russell Barber rule!
+  guarantee no_russell_barber (for any b: Person)
+    shaves(b, b) != (not shaves(b, b))
+
+  # PROVED POSITIVELY FOR ALL INTEGERS: no odd integer can ever equal an even integer!
+  guarantee odd_never_equals_even (for any a: Int, b: Int)
+    2 * a + 1 != 2 * b
+
+  # Precondition-guarded guarantee
+  guarantee positive_double_grows (for any x: Int)
+    when x > 0
+    x + x > x
+
+  # ---- 2. Coq/Lean Well-Founded Recursion (`decreases` checked by SMT) ----
+  fn sum_to(n: Int) -> Int
+    decreases n
+    if n <= 0
+      0
+    else
+      n + sum_to(n - 1)
+
+  fn gcd(a: Int, b: Int) -> Int
+    decreases a + b
+    if a <= 0 or b <= 0
+      a + b
+    else
+      if a == b
+        a
+      else
+        if a > b
+          gcd(a - b, b)
+        else
+          gcd(a, b - a)
+
+  # ---- 3. Bend Higher-Order Parallel Functions (`fn(Int) -> Int`) ----
+  fn double_val(x: Int) -> Int
+    2 * x
+
+  fn square(x: Int) -> Int
+    x * x
+
+  parallel fn range_tree(lo: Int, hi: Int) -> Tree
+    if lo >= hi
+      leaf(lo)
+    else
+      let mid = (lo + hi) / 2
+      node(range_tree(lo, mid), range_tree(mid + 1, hi))
+
+  parallel fn tree_map(f: fn(Int) -> Int, t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(f(v))
+      node(l, r) => node(tree_map(f, l), tree_map(f, r))
+
+  parallel fn tree_size(t: Tree) -> Int
+    match t
+      leaf(_)    => 1
+      node(l, r) => tree_size(l) + tree_size(r)
+
+  parallel fn tree_sum(t: Tree) -> Int
+    match t
+      leaf(v)    => v
+      node(l, r) => tree_sum(l) + tree_sum(r)
+
+  parallel fn tree_inc(t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(v + 1)
+      node(l, r) => node(tree_inc(l), tree_inc(r))
+
+  # Higher-order theorem proved for EVERY possible function `f: fn(Int) -> Int` and EVERY tree!
+  guarantee tree_map_preserves_size (for any f: fn(Int) -> Int, t: Tree)
+    tree_size(tree_map(f, t)) == tree_size(t)
+
+  # Beta-reduction + induction on a concrete passed function (`double_val`)
+  guarantee tree_map_double_sum (for any t: Tree)
+    tree_sum(tree_map(double_val, t)) == 2 * tree_sum(t)
+
+  # Inductive relational guarantees (proved via relational IH + QF_LIA SMT!)
+  guarantee tree_size_positive (for any t: Tree)
+    tree_size(t) >= 1
+
+  guarantee tree_inc_strictly_larger (for any t: Tree)
+    tree_sum(tree_inc(t)) > tree_sum(t)

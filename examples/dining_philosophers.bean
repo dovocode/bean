@@ -1,0 +1,96 @@
+model Dining Philosophers
+  enum PhilState: thinking, hungry, has_first, eating
+
+  group phils: p1, p2, p3
+    state: PhilState = thinking
+
+  fork_one = 0
+  fork_two = 0
+  fork_three = 0
+
+  rule get hungry (for p in phils)
+    if p.state is thinking
+    then p.state = hungry
+
+  # Philosopher 1: fork 1 -> fork 2
+  rule p1 take first
+    must run if repeatedly possible
+    if p1.state is hungry and fork_one == 0
+    then
+      fork_one = 1
+      p1.state = has_first
+
+  rule p1 take second
+    must run if repeatedly possible
+    if p1.state is has_first and fork_two == 0
+    then
+      fork_two = 1
+      p1.state = eating
+
+  rule p1 release
+    must run eventually
+    if p1.state is eating
+    then
+      fork_one = 0
+      fork_two = 0
+      p1.state = thinking
+
+  # Philosopher 2: fork 2 -> fork 3
+  rule p2 take first
+    must run if repeatedly possible
+    if p2.state is hungry and fork_two == 0
+    then
+      fork_two = 2
+      p2.state = has_first
+
+  rule p2 take second
+    must run if repeatedly possible
+    if p2.state is has_first and fork_three == 0
+    then
+      fork_three = 2
+      p2.state = eating
+
+  rule p2 release
+    must run eventually
+    if p2.state is eating
+    then
+      fork_two = 0
+      fork_three = 0
+      p2.state = thinking
+
+  # Philosopher 3: fork 1 -> fork 3 (asymmetric lowest-first prevents deadlock)
+  rule p3 take first
+    must run if repeatedly possible
+    if p3.state is hungry and fork_one == 0
+    then
+      fork_one = 3
+      p3.state = has_first
+
+  rule p3 take second
+    must run if repeatedly possible
+    if p3.state is has_first and fork_three == 0
+    then
+      fork_three = 3
+      p3.state = eating
+
+  rule p3 release
+    must run eventually
+    if p3.state is eating
+    then
+      fork_one = 0
+      fork_three = 0
+      p3.state = thinking
+
+  # Fork Exclusion: no two neighbors ever eat at the same time
+  never p1.state is eating and p2.state is eating
+  never p2.state is eating and p3.state is eating
+  never p3.state is eating and p1.state is eating
+
+  # Fork Ownership: whoever is eating holds both of their forks
+  whenever p1.state is eating, fork_one == 1 and fork_two == 1
+  whenever p2.state is eating, fork_two == 2 and fork_three == 2
+  whenever p3.state is eating, fork_one == 3 and fork_three == 3
+
+  # Deadlock & Starvation Freedom
+  never gets stuck
+  for every p in phils: whenever p.state is hungry, eventually p.state is eating

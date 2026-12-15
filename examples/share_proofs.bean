@@ -1,0 +1,14 @@
+theory Reuse Shared Rules
+  import "proof_search.bean"
+  import "dependent_table.bean"
+
+  law invitation_is_enough
+    for any paid: Prop
+    for any invited: Prop
+    given invitation: invited
+    then paid or invited
+    using follow_facts
+
+  law another_cell
+    then read_cell (fun row => fun column => Fin.last (row + column)) 5 3 is Fin.last 8
+    by definition

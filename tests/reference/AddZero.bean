@@ -1,0 +1,27 @@
+program Add Zero
+  enum Nat
+    zero
+    next(previous: Nat)
+
+  function add
+    takes x: Nat
+    takes y: Nat
+    returns Nat
+    match x
+      zero => y
+      next(previous) => next(add(previous, y))
+
+  law same_total
+    for any x: Nat
+    there is y: Nat where add(x, zero) is y
+    witness x
+    prove by induction on x
+
+  law split
+    for any x: Nat
+    there is a: Nat
+    there is b: Nat
+    where add(a, b) is x
+    witness a = x
+    witness b = zero
+    prove by induction on x

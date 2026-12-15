@@ -1,0 +1,60 @@
+program Verified Lists
+
+  enum List
+    nil
+    cons(head: Int, tail: List)
+
+  parallel fn length(xs: List) -> Int
+    match xs
+      nil        => 0
+      cons(_, t) => 1 + length(t)
+
+  parallel fn sum(xs: List) -> Int
+    match xs
+      nil        => 0
+      cons(h, t) => h + sum(t)
+
+  fn append(xs: List, ys: List) -> List
+    match xs
+      nil        => ys
+      cons(h, t) => cons(h, append(t, ys))
+
+  fn reverse(xs: List) -> List
+    match xs
+      nil        => nil
+      cons(h, t) => append(reverse(t), cons(h, nil))
+
+  fn scale(k: Int, xs: List) -> List
+    match xs
+      nil        => nil
+      cons(h, t) => cons(k * h, scale(k, t))
+
+  guarantee append_nil (for any xs: List)
+    append(xs, nil) == xs
+
+  guarantee append_assoc (for any xs: List, ys: List, zs: List)
+    append(append(xs, ys), zs) == append(xs, append(ys, zs))
+
+  guarantee length_append (for any xs: List, ys: List)
+    length(append(xs, ys)) == length(xs) + length(ys)
+
+  guarantee sum_append (for any xs: List, ys: List)
+    sum(append(xs, ys)) == sum(xs) + sum(ys)
+
+  guarantee reverse_append (for any xs: List, ys: List)
+    reverse(append(xs, ys)) == append(reverse(ys), reverse(xs))
+
+  guarantee reverse_reverse (for any xs: List)
+    reverse(reverse(xs)) == xs
+
+  guarantee length_reverse (for any xs: List)
+    length(reverse(xs)) == length(xs)
+
+  guarantee sum_reverse (for any xs: List)
+    sum(reverse(xs)) == sum(xs)
+
+  guarantee length_scale (for any k: Int, xs: List)
+    length(scale(k, xs)) == length(xs)
+
+  guarantee scale_append (for any k: Int, xs: List, ys: List)
+    scale(k, append(xs, ys)) == append(scale(k, xs), scale(k, ys))

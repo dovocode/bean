@@ -1,0 +1,59 @@
+# IMPOSSIBLE THEORY 4: Wait-Free 2-Process Consensus under Crash / Asynchrony (FLP)
+#
+# Fischer, Lynch, and Paterson (1985) proved no deterministic asynchronous consensus
+# protocol can tolerate even a single crash failure while guaranteeing both Agreement
+# and Termination.
+#
+# Here two processes (p1 proposing 1, p2 proposing 2) try to be wait-free (each must
+# be able to decide if the other crashes). Because neither can distinguish a crashed
+# peer from a slow peer, both can decide their own value and break Agreement.
+#
+# Run: bean check examples/impossible/flp_consensus.bean
+# Result: Bean exposes the exact async delay trace that breaks Agreement.
+model FLP Consensus Impossibility
+  enum ProcState: alive, crashed, decided
+
+  p1 state: ProcState = alive
+  p1 decision = 0
+
+  p2 state: ProcState = alive
+  p2 decision = 0
+
+  # Asynchronous messages (can be arbitrarily delayed)
+  p1 msg sent = 0
+  p2 msg sent = 0
+
+  rule p1 broadcasts proposal
+    if p1 state is alive and p1 msg sent == 0
+    then p1 msg sent = 1
+
+  rule p2 broadcasts proposal
+    if p2 state is alive and p2 msg sent == 0
+    then p2 msg sent = 1
+
+  # At most 1 process may crash
+  rule p1 crashes
+    if p1 state is alive and p2 state is not crashed
+    then p1 state = crashed
+
+  rule p2 crashes
+    if p2 state is alive and p1 state is not crashed
+    then p2 state = crashed
+
+  # To guarantee termination when p2 crashes, p1 MUST be able to decide alone
+  # when it hasn't received p2's message yet
+  rule p1 decides without hearing from p2
+    if p1 state is alive and p2 msg sent == 0
+    then
+      p1 decision = 1
+      p1 state = decided
+
+  # Symmetrically, to guarantee termination when p1 crashes, p2 MUST be able to decide alone
+  rule p2 decides without hearing from p1
+    if p2 state is alive and p1 msg sent == 0
+    then
+      p2 decision = 2
+      p2 state = decided
+
+  # Impossible promise: Agreement (two decided processes never pick different values)
+  whenever p1 state is decided and p2 state is decided, p1 decision == p2 decision

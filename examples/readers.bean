@@ -1,0 +1,17 @@
+theory Storage plans
+  data Plans (A: Type) (B: Type) (C: Type): Type
+    list (basic: A) (plus: B) (premium: C): Plans A B C
+
+  # Each plan offers two more slots than the previous one.
+  function read_plans
+    infer Slots: Nat -> Nat -> Type
+    takes basic: for every users: Nat, Slots 0 users
+    takes plus: for every users: Nat, Slots 1 users
+    takes premium: for every users: Nat, Slots 2 users
+    takes users: Nat
+    returns Plans (Slots 0 users) (Slots 1 users) (Slots 2 users)
+    Plans.list (basic users) (plus users) (premium users)
+
+  law ten_users
+    then read_plans (fun x => Fin.last (x + 1)) (fun y => Fin.last (y + 3)) (fun z => Fin.last (z + 5)) 10 is Plans.list (Fin.last 11) (Fin.last 13) (Fin.last 15)
+    by definition

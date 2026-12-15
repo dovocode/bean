@@ -1,0 +1,11 @@
+theory Tournament
+  # Each player meets every other player once at home and once away.
+  law count_the_players
+    then there is count: Nat, count * count - count is 1722
+    ask layout
+
+  # Adding just one game cannot give another complete tournament.
+  law one_extra_game_is_impossible
+    for any count: Nat
+    then count * count - count is not 1723
+    solve

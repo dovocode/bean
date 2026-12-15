@@ -1,0 +1,18 @@
+# Keep the standard build usable offline, even with an empty Cargo cache.
+[package]
+name = "bean"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "bean"
+path = "../src/main.rs"
+
+[features]
+default = ["wasm"]
+wasm = ["dep:wasmi", "dep:wasmi_wasi"]
+
+[dependencies]
+wasmi = { version = "2.0.6", optional = true, default-features = false, features = ["stable", "std", "validate"] }
+wasmi_wasi = { version = "2.0.6", optional = true }

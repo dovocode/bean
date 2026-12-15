@@ -1,0 +1,13 @@
+population Token Handoff
+  group workers of any size
+  states idle, holding, sending
+  start with holding
+  everyone else idle
+
+  rule send
+    holding becomes sending
+
+  rule deliver
+    sending and idle become idle and holding
+
+  always at most 1 in holding or sending

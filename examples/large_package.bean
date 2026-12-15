@@ -1,0 +1,19 @@
+theory A large package
+
+  data Package: Nat -> Type
+    empty: Package 0
+    add (size: Nat) (item: Nat) (rest: Package size): Package (size + 1)
+
+  function first_item
+    takes size: Nat
+    takes items: Package size
+    returns Nat
+    match items
+      Package.empty => 0
+      Package.add _ item _ => item
+
+  # The first item matters. The rest still needs to contain 149 items.
+  law pack_an_order
+    for any order: Nat
+    then there is items: Package 150, first_item 150 items is order
+    prove automatically

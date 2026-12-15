@@ -1,0 +1,64 @@
+# SOLVED 3: Two Generals with Fair Retries (Weak Fairness on Channel Delivery)
+#
+# When couriers can be lost forever, Two Generals is impossible.
+# Under the standard TCP assumption (finite retries with eventual delivery if you
+# keep sending), both generals coordinate safely and eventually attack together.
+#
+# Run: bean check examples/solved/two_generals_fair.bean
+model Two Generals With Fair Retries
+  enum General: waiting, ready, attacking
+
+  alpha: General = waiting
+  beta: General = waiting
+
+  proposal sent = 0
+  ack sent = 0
+
+  rule alpha sends proposal
+    must run eventually
+    if alpha is waiting and proposal sent == 0
+    then
+      alpha = ready
+      proposal sent = 1
+
+  rule alpha retries lost proposal
+    must run eventually
+    if alpha is ready and beta is waiting and proposal sent == 0
+    then proposal sent = 1
+
+  rule proposal courier captured
+    if proposal sent == 1
+    then proposal sent = 0
+
+  rule beta receives proposal and sends ack
+    must run if repeatedly possible
+    if proposal sent == 1 and beta is waiting
+    then
+      proposal sent = 0
+      ack sent = 1
+      beta = ready
+
+  rule beta retries lost ack
+    must run eventually
+    if beta is ready and alpha is ready and ack sent == 0
+    then ack sent = 1
+
+  rule ack courier captured
+    if ack sent == 1
+    then ack sent = 0
+
+  # Both generals commit once the ACK crosses the valley
+  rule alpha receives ack and coordinated attack starts
+    must run if repeatedly possible
+    if ack sent == 1 and alpha is ready and beta is ready
+    then
+      ack sent = 0
+      alpha = attacking
+      beta = attacking
+
+  # Safety: neither general ever attacks alone
+  always alpha is attacking implies beta is attacking
+  always beta is attacking implies alpha is attacking
+
+  # Progress: once Alpha starts proposing, both generals eventually attack together
+  whenever alpha is ready, eventually alpha is attacking and beta is attacking

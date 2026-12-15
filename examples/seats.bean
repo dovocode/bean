@@ -1,0 +1,14 @@
+model Seat Booking
+  capacity is 2
+  seats taken starts at 0
+
+  action reserve
+    when seats taken < capacity
+    increase seats taken by 1
+
+  action cancel
+    when seats taken > 0
+    decrease seats taken by 1
+
+  always seats taken <= capacity
+  always seats taken >= 0

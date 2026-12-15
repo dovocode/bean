@@ -1,0 +1,80 @@
+model Peterson mutual exclusion
+  idle is 0
+  requesting is 1
+  waiting is 2
+  checking turn is 3
+  inside is 4
+
+  left is 0
+  right is 1
+  turn starts at 0
+  left phase starts at 0
+  right phase starts at 0
+
+  action left requests entry
+    when left phase == idle
+    set left phase to requesting
+
+  action left writes turn
+    when left phase == requesting
+    set turn to right
+    set left phase to waiting
+
+  action left enters alone
+    when left phase == waiting
+    when right phase == idle
+    set left phase to inside
+
+  action left sees right active
+    when left phase == waiting
+    when right phase != idle
+    set left phase to checking turn
+
+  action left enters on its turn
+    when left phase == checking turn
+    when turn == left
+    set left phase to inside
+
+  action left retries
+    when left phase == checking turn
+    when turn != left
+    set left phase to waiting
+
+  action left leaves
+    when left phase == inside
+    set left phase to idle
+
+  action right requests entry
+    when right phase == idle
+    set right phase to requesting
+
+  action right writes turn
+    when right phase == requesting
+    set turn to left
+    set right phase to waiting
+
+  action right enters alone
+    when right phase == waiting
+    when left phase == idle
+    set right phase to inside
+
+  action right sees left active
+    when right phase == waiting
+    when left phase != idle
+    set right phase to checking turn
+
+  action right enters on its turn
+    when right phase == checking turn
+    when turn == right
+    set right phase to inside
+
+  action right retries
+    when right phase == checking turn
+    when turn != right
+    set right phase to waiting
+
+  action right leaves
+    when right phase == inside
+    set right phase to idle
+
+  always left phase != inside when right phase == inside

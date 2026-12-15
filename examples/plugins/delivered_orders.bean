@@ -1,0 +1,9 @@
+theory Delivered orders
+  law keep_the_receipt
+    for any paid: Nat -> Prop
+    for any shipped: Nat -> Prop
+    for any delivered: Nat -> Prop
+    given order: there is id: Nat, paid id and shipped id
+    given tracking: for every id: Nat, shipped id implies delivered id
+    then there is id: Nat, paid id and delivered id
+    ask delivery

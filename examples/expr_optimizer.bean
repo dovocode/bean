@@ -1,0 +1,47 @@
+program Expression Optimizer
+
+  enum Expr
+    lit(val: Int)
+    add(left: Expr, right: Expr)
+    neg(inner: Expr)
+
+  parallel fn eval(e: Expr) -> Int
+    match e
+      lit(v)    => v
+      add(l, r) => eval(l) + eval(r)
+      neg(x)    => -eval(x)
+
+  # Simplify constants, 0 + x, x + 0, and --x
+  fn simplify_add_lit(n: Int, r: Expr) -> Expr
+    match r
+      lit(m) => lit(n + m)
+      _      => if n == 0 then r else add(lit(n), r)
+
+  fn simplify_add(l: Expr, r: Expr) -> Expr
+    match l
+      lit(n) => simplify_add_lit(n, r)
+      _      => match r
+        lit(m) => if m == 0 then l else add(l, lit(m))
+        _      => add(l, r)
+
+  fn simplify_neg(x: Expr) -> Expr
+    match x
+      neg(inner) => inner
+      lit(n)     => lit(-n)
+      _          => neg(x)
+
+  parallel fn simplify(e: Expr) -> Expr
+    match e
+      lit(v)    => lit(v)
+      add(l, r) => simplify_add(simplify(l), simplify(r))
+      neg(x)    => simplify_neg(simplify(x))
+
+  guarantee double_neg_eval (for any e: Expr)
+    eval(neg(neg(e))) == eval(e)
+
+  guarantee add_comm_eval (for any a: Expr, b: Expr)
+    eval(add(a, b)) == eval(add(b, a))
+
+  # Simplifying any expression never changes its evaluated result
+  guarantee simplify_preserves_eval (for any e: Expr)
+    eval(simplify(e)) == eval(e)

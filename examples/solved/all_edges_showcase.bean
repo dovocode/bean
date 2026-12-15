@@ -1,0 +1,134 @@
+# SOLVED 7: Full Lean 4 + Coq + Bend Edge Showcase
+#
+# Combines every advanced functional & proof feature in one junior-readable file:
+#   1. Polymorphic Generics: `enum List<T>`, `enum Option<T>`, `enum Tree<T>`,
+#      `fn append<T>`, `parallel fn tree_map<A, B>`
+#   2. Function Contracts: `requires` + `ensures` automatically proved as theorems
+#   3. Polynomial Ring Normalizer: nonlinear identities + Gauss's Sum Formula
+#   4. Step-by-Step `calc` Proof Chains: human-auditable equational proofs
+#   5. Bend Capturing Lambdas (`x => x * 2 + k`): proved algebraically AND run in parallel
+#
+# Run:
+#   bean prove --show-proof examples/solved/all_edges_showcase.bean
+#   bean run examples/solved/all_edges_showcase.bean "range_tree(1, 4096) |> tree_map(x => x * 2 + 1) |> tree_sum" --verify-parallel
+program All Edges Showcase
+
+  # ---- 1. Polymorphic Generic Data Types ----
+  enum Nat
+    zero
+    succ(pred: Nat)
+
+  enum Option<T>
+    none
+    some(val: T)
+
+  enum List<T>
+    nil
+    cons(head: T, tail: List<T>)
+
+  enum Tree<T>
+    leaf(val: T)
+    node(left: Tree<T>, right: Tree<T>)
+
+  # ---- 2. Function Contracts (`requires` + `ensures`) ----
+  fn abs(x: Int) -> Int
+    ensures result >= 0
+    if x < 0
+      0 - x
+    else
+      x
+
+  fn safe_add(a: Int, b: Int) -> Int
+    requires a >= 0 and b >= 0
+    ensures result >= a
+    a + b
+
+  # ---- 3. Generic Total & Parallel Functions ----
+  fn append<T>(xs: List<T>, ys: List<T>) -> List<T>
+    match xs
+      nil        => ys
+      cons(h, t) => cons(h, append(t, ys))
+
+  fn list_len<T>(xs: List<T>) -> Int
+    match xs
+      nil        => 0
+      cons(_, t) => 1 + list_len(t)
+
+  fn list_map<A, B>(f: fn(A) -> B, xs: List<A>) -> List<B>
+    match xs
+      nil        => nil
+      cons(h, t) => cons(f(h), list_map(f, t))
+
+  fn head_or<T>(xs: List<T>, fallback: T) -> T
+    match xs
+      nil        => fallback
+      cons(h, _) => h
+
+  fn unwrap_or<T>(opt: Option<T>, fallback: T) -> T
+    match opt
+      none    => fallback
+      some(v) => v
+
+  parallel fn range_tree(lo: Int, hi: Int) -> Tree<Int>
+    if lo >= hi
+      leaf(lo)
+    else
+      let mid = (lo + hi) / 2
+      node(range_tree(lo, mid), range_tree(mid + 1, hi))
+
+  parallel fn tree_map<A, B>(f: fn(A) -> B, t: Tree<A>) -> Tree<B>
+    match t
+      leaf(v)    => leaf(f(v))
+      node(l, r) => node(tree_map(f, l), tree_map(f, r))
+
+  parallel fn tree_size<T>(t: Tree<T>) -> Int
+    match t
+      leaf(_)    => 1
+      node(l, r) => tree_size(l) + tree_size(r)
+
+  parallel fn tree_sum(t: Tree<Int>) -> Int
+    match t
+      leaf(v)    => v
+      node(l, r) => tree_sum(l) + tree_sum(r)
+
+  fn to_int(n: Nat) -> Int
+    match n
+      zero    => 0
+      succ(k) => 1 + to_int(k)
+
+  fn sum_nat(n: Nat) -> Int
+    match n
+      zero    => 0
+      succ(k) => to_int(succ(k)) + sum_nat(k)
+
+  # ---- 4. Polynomial Ring Identities & Step-by-Step `calc` Proof Chain ----
+  guarantee binomial_square (for any a: Int, b: Int)
+    (a + b) * (a + b) == a * a + 2 * a * b + b * b
+
+  guarantee difference_of_squares (for any a: Int, b: Int)
+    (a - b) * (a + b) == a * a - b * b
+
+  guarantee binomial_calc_chain (for any a: Int, b: Int)
+    (a + b) * (a + b) - (a - b) * (a - b) == 4 * a * b
+    calc
+      (a + b) * (a + b) - (a - b) * (a - b)
+      == (a * a + 2 * a * b + b * b) - (a * a - 2 * a * b + b * b)
+      == 4 * a * b
+
+  # Gauss's Sum Formula: 1 + 2 + ... + n = n(n+1)/2 (proved by induction + polynomial ring!)
+  guarantee gauss_sum (for any n: Nat)
+    2 * sum_nat(n) == to_int(n) * (to_int(n) + 1)
+
+  # ---- 5. Parametric Polymorphism Proofs (valid for ALL types T, A, B!) ----
+  guarantee append_nil<T> (for any xs: List<T>)
+    append(xs, nil) == xs
+
+  guarantee list_map_len<A, B> (for any f: fn(A) -> B, xs: List<A>)
+    list_len(list_map(f, xs)) == list_len(xs)
+
+  guarantee tree_map_size<A, B> (for any f: fn(A) -> B, t: Tree<A>)
+    tree_size(tree_map(f, t)) == tree_size(t)
+
+  # ---- 6. Capturing Lambda Proof (`x => x * 2 + k` captures `k`!) ----
+  guarantee shift_double_sum (for any k: Int, t: Tree<Int>)
+    tree_sum(tree_map(x => x * 2 + k, t)) == 2 * tree_sum(t) + k * tree_size(t)

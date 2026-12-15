@@ -1,0 +1,49 @@
+program Shipping prices
+  function shipping
+    takes packs: Int
+    returns Int
+    if packs is at most 100
+      800
+    else
+      800 + 12 * (packs - 100)
+
+  function allowance
+    takes packs: Int
+    returns Int
+    if packs is at most 500
+      11000
+    else
+      10500 + packs
+
+  law fits_budget
+    for any packs: Int
+    when packs is at least 0
+    when packs is at most 990
+    then shipping(packs) is at most allowance(packs)
+
+  function revised_shipping
+    takes packs: Int
+    returns Int
+    if packs is at most 100
+      800
+    else
+      802 + 10 * (packs - 100)
+
+  law prices_differ
+    then shipping is not revised_shipping
+
+  function within_budget
+    takes cost: Int
+    takes budget: Int
+    returns Bool
+    cost is at most budget
+
+  function shipping_is_affordable
+    takes packs: Int
+    returns Bool
+    let cost = shipping(packs)
+    let budget = allowance(packs)
+    within_budget(cost, budget)
+
+  law exact_cutoff
+    then shipping_is_affordable is packs => packs is at most 990

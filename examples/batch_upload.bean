@@ -1,0 +1,18 @@
+model Batch upload
+  for any size >= 1
+  photos = 0
+  notes = 0
+
+  fair rule add a photo
+    increase photos by 1
+  fair rule add a note
+    increase notes by 1
+
+  fair rule upload
+    when photos is at least size
+    when notes is at least size
+    set photos to 0
+    set notes to 0
+
+  on every run
+    always eventually step (next photos is less than photos and next notes is less than notes)

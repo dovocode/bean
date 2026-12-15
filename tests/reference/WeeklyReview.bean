@@ -1,0 +1,20 @@
+program Weekly review
+  function ready
+    takes open: fn(Int) -> Bool
+    takes stock: Int
+    returns Bool
+    let weekdays = open(1) and open(2) and open(3) and open(4) and open(5)
+    let weekend = open(6) and open(7)
+    stock is at least 7 and weekdays and weekend
+
+  function closed_any_day
+    takes open: fn(Int) -> Bool
+    returns Bool
+    let weekday = not open(1) or not open(2) or not open(3) or not open(4) or not open(5)
+    let weekend = not open(6) or not open(7)
+    weekday or weekend
+
+  law ready_for_the_week
+    for any open: fn(Int) -> Bool
+    for any stock: Int
+    then ready(open, stock) is not (stock is less than 7 or closed_any_day(open))

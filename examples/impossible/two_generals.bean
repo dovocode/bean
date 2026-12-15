@@ -1,0 +1,54 @@
+# IMPOSSIBLE THEORY 2: The Two Generals' Problem (Akkoyunlu-Ekanadham-Huber / Gray)
+#
+# Two generals communicate over an unreliable valley where ANY courier can be lost.
+# Alpha wants to coordinate an attack after receiving Beta's confirmation.
+# Even with acknowledgments, Beta cannot know whether Alpha received the last ACK
+# before committing to attack.
+#
+# Run: bean check examples/impossible/two_generals.bean
+# Result: Bean finds the exact lost-courier trace where one general attacks alone.
+model Two Generals Impossibility
+  enum General: waiting, ready, attacking
+
+  alpha: General = waiting
+  beta: General = waiting
+
+  proposal sent = 0
+  ack sent = 0
+
+  # Alpha sends an attack proposal across the valley
+  rule alpha sends proposal
+    if alpha is waiting and proposal sent == 0
+    then
+      alpha = ready
+      proposal sent = 1
+
+  # Enemy captures the proposal courier
+  rule proposal courier captured
+    if proposal sent == 1
+    then proposal sent = 0
+
+  # Beta receives the proposal, sends back an ACK, and commits to attack
+  # (if Beta waits for an ACK-of-ACK instead, Alpha faces the exact same dilemma!)
+  rule beta receives proposal and sends ack
+    if proposal sent == 1 and beta is waiting
+    then
+      proposal sent = 0
+      ack sent = 1
+      beta = attacking
+
+  # Enemy captures Beta's ACK courier
+  rule ack courier captured
+    if ack sent == 1
+    then ack sent = 0
+
+  # Alpha receives the ACK and attacks
+  rule alpha receives ack and attacks
+    if ack sent == 1 and alpha is ready
+    then
+      ack sent = 0
+      alpha = attacking
+
+  # Impossible safety promise: nobody ever attacks while the other side is not attacking
+  # and no courier is left to inform them!
+  never beta is attacking and alpha is not attacking and ack sent == 0

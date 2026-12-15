@@ -1,0 +1,60 @@
+model Two Phase Commit
+  enum TMState: init, committed, aborted
+  enum RMState: working, prepared, committed, aborted
+
+  tm: TMState = init
+
+  group rms: rm1, rm2, rm3
+    state: RMState = working
+
+  let all prepared  = every r in rms: r.state is prepared
+  let all committed = every r in rms: r.state is committed
+  let all aborted   = every r in rms: r.state is aborted
+
+  rule prepare (for r in rms)
+    must run eventually
+    if r.state is working
+    then r.state = prepared
+
+  rule abort locally (for r in rms)
+    if r.state is working
+    then r.state = aborted
+
+  rule tm commit
+    must run eventually
+    if tm is init and all prepared
+    then tm = committed
+
+  rule tm abort
+    must run eventually
+    if tm is init and (any r in rms: r.state is aborted)
+    then tm = aborted
+
+  rule deliver commit (for r in rms)
+    must run eventually
+    if tm is committed and r.state is not committed
+    then r.state = committed
+
+  rule deliver abort (for r in rms)
+    must run eventually
+    if tm is aborted and r.state is not aborted
+    then r.state = aborted
+
+  # Agreement: never one participant committed while another aborted
+  never (any a in rms: a.state is committed)
+    and (any b in rms: b.state is aborted)
+
+  # Validity: TM only commits after every participant prepared
+  whenever tm is committed,
+    every r in rms: r.state is prepared or r.state is committed
+
+  # Decision Permanence: once decided, nobody ever changes their mind
+  once tm is committed, it stays committed
+  once tm is aborted, it stays aborted
+  for every r in rms: once r.state is committed, it stays committed
+  for every r in rms: once r.state is aborted, it stays aborted
+
+  # Termination: every decision eventually reaches all participants
+  whenever tm is committed, eventually all committed
+  whenever tm is aborted, eventually all aborted
+  whenever all prepared, eventually tm is committed

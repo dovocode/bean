@@ -1,0 +1,65 @@
+program Parallel Map Reduce
+
+  enum Tree
+    leaf(val: Int)
+    node(left: Tree, right: Tree)
+
+  # Builds a balanced tree of squares i*i for lo..hi across CPU cores
+  parallel fn squares_tree(lo: Int, hi: Int) -> Tree
+    if lo >= hi
+      leaf(lo * lo)
+    else
+      let mid = (lo + hi) / 2
+      node(squares_tree(lo, mid), squares_tree(mid + 1, hi))
+
+  # Parallel map operations
+  parallel fn map_shift(delta: Int, t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(v + delta)
+      node(l, r) => node(map_shift(delta, l), map_shift(delta, r))
+
+  parallel fn map_double(t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(2 * v)
+      node(l, r) => node(map_double(l), map_double(r))
+
+  parallel fn map_neg(t: Tree) -> Tree
+    match t
+      leaf(v)    => leaf(-v)
+      node(l, r) => node(map_neg(l), map_neg(r))
+
+  # Parallel reductions
+  parallel fn reduce_sum(t: Tree) -> Int
+    match t
+      leaf(v)    => v
+      node(l, r) => reduce_sum(l) + reduce_sum(r)
+
+  parallel fn reduce_count(t: Tree) -> Int
+    match t
+      leaf(_)    => 1
+      node(l, r) => reduce_count(l) + reduce_count(r)
+
+  # Map-Reduce fusion laws proven for every possible tree
+  guarantee map_shift_zero (for any t: Tree)
+    map_shift(0, t) == t
+
+  guarantee map_shift_fusion (for any a: Int, b: Int, t: Tree)
+    map_shift(a, map_shift(b, t)) == map_shift(a + b, t)
+
+  guarantee map_neg_involution (for any t: Tree)
+    map_neg(map_neg(t)) == t
+
+  guarantee map_double_sum (for any t: Tree)
+    reduce_sum(map_double(t)) == 2 * reduce_sum(t)
+
+  guarantee map_neg_sum (for any t: Tree)
+    reduce_sum(map_neg(t)) == -reduce_sum(t)
+
+  guarantee map_double_preserves_count (for any t: Tree)
+    reduce_count(map_double(t)) == reduce_count(t)
+
+  guarantee map_shift_preserves_count (for any d: Int, t: Tree)
+    reduce_count(map_shift(d, t)) == reduce_count(t)
+
+  guarantee map_double_commutes_with_neg (for any t: Tree)
+    map_double(map_neg(t)) == map_neg(map_double(t))

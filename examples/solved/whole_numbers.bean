@@ -1,0 +1,33 @@
+theory Whole numbers and shapes
+
+  # A square cannot have a positive whole side and a whole diagonal.
+  law the_diagonal_falls_between_whole_numbers
+    for any side: Nat
+    for any diagonal: Nat
+    given solid: side is greater than 0
+    then diagonal * diagonal is not 2 * side * side
+    solve
+
+  # Removing a square from a golden rectangle gives a similar rectangle.
+  law no_whole_sides_make_a_golden_rectangle
+    for any width: Nat
+    for any height: Nat
+    given solid: height is greater than 0
+    then width * width is not width * height + height * height
+    solve
+
+  # Doubling the volume of a cube needs a non-whole side length.
+  law no_whole_side_doubles_the_volume
+    for any original: Nat
+    for any larger: Nat
+    given solid: original is greater than 0
+    then larger * larger * larger is not 2 * original * original * original
+    solve
+
+  # For the same total edge length a cube holds the most.
+  law a_cube_maximizes_volume
+    for any x: Nat
+    for any y: Nat
+    for any z: Nat
+    then (x + y + z) * (x + y + z) * (x + y + z) is at least 27 * x * y * z
+    solve

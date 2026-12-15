@@ -1,0 +1,88 @@
+# Bend v2-Style Application Code (imported by LAWS.bean and PROOF.bean)
+#
+# Shows junior-readable Bean features side by side:
+#   - Plain-English refinement types (`type Positive = Int where it > 0`)
+#   - Single-use affine resource types (`unique enum Ticket` -> move-only in Rust!)
+#   - Explicit Bend-style parallel bindings (`let a, b = parallel(e1, e2)`)
+#   - Simple board game whose wall prevents victory (proven in LAWS.bean / PROOF.bean)
+program Bend V2 App
+
+  # Plain-English refinement types (auto-checked at compile time + boundary helpers in Rust/Go/TS)
+  type Positive = Int where it > 0
+  type NonNegative = Int where it >= 0
+
+  # Single-use affine resource type: Bean statically rejects using a Ticket twice!
+  unique enum Ticket
+    fresh(id: Int)
+    redeemed(id: Int)
+
+  fn redeem(t: Ticket) -> Ticket
+    match t
+      fresh(id)    => redeemed(id)
+      redeemed(id) => redeemed(id)
+
+  fn ticket_id(t: Ticket) -> Int
+    match t
+      fresh(id)    => id
+      redeemed(id) => id
+
+  # Polymorphic generic list
+  enum List<T>
+    nil
+    cons(head: T, tail: List<T>)
+
+  fn append<T>(xs: List<T>, ys: List<T>) -> List<T>
+    match xs
+      nil        => ys
+      cons(h, t) => cons(h, append(t, ys))
+
+  fn list_len<T>(xs: List<T>) -> Int
+    match xs
+      nil        => 0
+      cons(_, t) => 1 + list_len(t)
+
+  # Refinement types on both parameters AND return type:
+  # Bean automatically generates and proves `add_positive_returns_Positive`!
+  fn add_positive(a: Positive, b: Positive) -> Positive
+    a + b
+
+  # Explicit Bend-style parallel binding (`let left, right = parallel(e1, e2)`)
+  fn sum_to(n: Int) -> Int
+    decreases n
+    if n <= 0
+      0
+    else
+      n + sum_to(n - 1)
+
+  fn parallel_double_sum(n: Int) -> Int
+    let left, right = parallel(sum_to(n), sum_to(n))
+    left + right
+
+  # Walled board game (modeled after bend-lang.com's LAWS.bend example)
+  enum Move
+    step_left
+    step_right
+
+  enum Board
+    walled
+    won
+
+  fn start() -> Board
+    walled
+
+  fn apply_move(b: Board, m: Move) -> Board
+    match b
+      walled => match m
+        step_left  => walled
+        step_right => walled
+      won => won
+
+  fn replay(b: Board, moves: List<Move>) -> Board
+    match moves
+      nil           => b
+      cons(m, rest) => replay(apply_move(b, m), rest)
+
+  fn is_won(b: Board) -> Bool
+    match b
+      walled => false
+      won    => true

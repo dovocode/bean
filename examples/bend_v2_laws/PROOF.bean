@@ -1,0 +1,30 @@
+# PROOF.bean — Supplies helper lemmas and witnesses proving every law in LAWS.bean!
+#
+# Verified twice by `bean verdict`:
+#   1. Bean's E-Graph + QF_LIA + Polynomial Ring prover finds and builds ProofTerms
+#   2. Bean's isolated kernel (`src/lean/kernel.rs`) independently re-checks every ProofTerm
+proofs Game and App Proofs
+  import "LAWS.bean"
+
+  # Helper lemmas for `cant_win`: any single move from a walled board stays walled,
+  # so replaying any list of moves stays walled.
+  guarantee move_from_walled_stays_walled (for any m: Move)
+    apply_move(walled, m) == walled
+
+  guarantee replay_stays_walled (for any moves: List<Move>)
+    replay(walled, moves) == walled
+    prove by induction on moves using move_from_walled_stays_walled
+
+  proof cant_win
+    using replay_stays_walled
+
+  # Helper lemma for `doubled_list_exists`
+  guarantee list_len_append<T> (for any xs: List<T>, ys: List<T>)
+    list_len(append(xs, ys)) == list_len(xs) + list_len(ys)
+
+  proof every_even_has_half
+    witness x
+
+  proof doubled_list_exists
+    witness append(xs, xs)
+    using list_len_append

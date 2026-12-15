@@ -1,0 +1,15 @@
+model Booking Window
+  seats taken starts at 0
+
+  rule reserve
+    must run eventually
+    when seats taken is less than 2
+    increase seats taken by 1
+
+  rule cancel
+    when seats taken is 2
+    decrease seats taken by 1
+
+  always seats taken is at least 0
+  until seats taken is 2,
+    seats taken is at most 1

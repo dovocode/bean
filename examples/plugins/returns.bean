@@ -1,0 +1,7 @@
+theory Returns
+  law find_a_return
+    for any shipped: Nat -> Prop
+    for any accepted: Nat -> Prop
+    given receipt: (there is id: Nat, shipped id) or (there is id: Nat, accepted id)
+    then there is id: Nat, shipped id or accepted id
+    ask returns

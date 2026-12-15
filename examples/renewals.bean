@@ -1,0 +1,30 @@
+program First month free
+
+  function charge_rate
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  function subscription
+    takes template bill: fn(Int) -> Int
+    takes rate: Int
+    takes months: Int
+    returns Int
+    requires rate is greater than 0
+    decreases months
+    if months is at most 0
+      0
+    else
+      bill(rate) + subscription(price => charge_rate(price) + 1, rate, months - 1)
+
+  function three_months
+    takes rate: Int
+    returns Int
+    requires rate is greater than 0
+    subscription(price => 0, rate, 3)
+
+  law two_paid_months
+    for any rate: Int
+    when rate is greater than 0
+    then three_months(rate) is 2 * (rate + 1)

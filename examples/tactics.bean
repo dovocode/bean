@@ -1,0 +1,47 @@
+theory Reusable Proofs
+
+  # Pass the names of two rules and the evidence they need.
+  tactic follow first second evidence
+    apply $second
+    apply $first
+    use $evidence
+
+  tactic deliver evidence
+    using follow dispatch deliver_to_inbox $evidence
+
+  law receipt
+    for any paid: Prop
+    for any sent: Prop
+    for any received: Prop
+    given dispatch: paid implies sent
+    given deliver_to_inbox: sent implies received
+    given payment: paid
+    then received
+    using deliver payment
+
+  law refund
+    for any requested: Prop
+    for any approved: Prop
+    for any refunded: Prop
+    given review: requested implies approved
+    given transfer: approved implies refunded
+    given request: requested
+    then refunded
+    using follow review transfer request
+
+  # Each attempt starts with the same goal. It must finish the proof.
+  tactic pick_side
+    first that works
+      try
+        left
+        assumption
+      try
+        right
+        assumption
+
+  law admit_a_guest
+    for any paid: Prop
+    for any invited: Prop
+    given invitation: invited
+    then paid or invited
+    using pick_side

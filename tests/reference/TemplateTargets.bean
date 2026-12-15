@@ -1,0 +1,42 @@
+program Template targets
+  import "../../examples/template_fees.bean"
+  import "../../examples/alternating_payments.bean"
+  import "../../examples/every_third.bean"
+  import "../../examples/first_invoice_free.bean"
+  import "../../examples/renewals.bean"
+  import "../../examples/previous_bill.bean"
+  import "../../examples/saved_quote.bean"
+
+  fn repeat<T>(template change: fn(T) -> T, input: T) -> T
+    change(change(input))
+
+  fn same<A>(value: A) -> A
+    repeat(x => x, value)
+
+  fn toggle_twice(value: Bool) -> Bool
+    repeat(x => not x, value)
+
+  parallel fn add_all(template change: fn(Int) -> Int, n: Int) -> Int
+    if n <= 0 then 0 else change(n) + add_all(change, n - 1)
+
+  fn total(n: Int) -> Int
+    add_all(x => x + 1, n)
+
+  fn apply(template change: fn(Int) -> Int, double: Int) -> Int
+    let Double = double
+    change(Double)
+
+  fn shadow_test(amount: Int) -> Int
+    apply(double, amount)
+
+  enum Batch<T>
+    one(value: T)
+    both(left: Batch<T>, right: Batch<T>)
+
+  parallel fn batch_total<T>(template fee: fn(T) -> Int, batch: Batch<T>) -> Int
+    match batch
+      one(n) => fee(n)
+      both(a, b) => batch_total(fee, a) + batch_total(fee, b)
+
+  fn with_fees(batch: Batch<Int>) -> Int
+    batch_total(x => x + 1, batch)

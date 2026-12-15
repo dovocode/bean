@@ -1,0 +1,50 @@
+# TLA+ Full LTL (`eventually always`, `always eventually`) + Plain-English Finite `set`s
+#
+# Three replicas sync into a finite `set synced of Replica`, while a background
+# heartbeat alternates 0 <-> 1 forever. Proves:
+#   - Safety: `always size of synced <= 3`
+#   - Persistence (`<>[]P`): `eventually always size of synced == 3`
+#   - Recurrence (`[]<>P`): `always eventually heartbeat == 1`
+#
+# Run:
+#   bean check examples/solved/tla_sets_and_ltl.bean
+model Replicated Sync with Sets and Full LTL
+  enum Replica: r1, r2, r3
+  set synced of Replica
+  heartbeat = 0
+
+  rule sync r1
+    must run eventually
+    if r1 is not in synced
+    then add r1 to synced
+
+  rule sync r2
+    must run eventually
+    if r2 is not in synced
+    then add r2 to synced
+
+  rule sync r3
+    must run eventually
+    if r3 is not in synced
+    then add r3 to synced
+
+  rule pulse on
+    must run eventually
+    if heartbeat == 0
+    then heartbeat = 1
+
+  rule pulse off
+    must run eventually
+    if heartbeat == 1
+    then heartbeat = 0
+
+  # Safety over finite set size
+  always size of synced <= 3
+
+  # Persistence (<>[]P): once all 3 replicas sync, the cluster stays synced forever!
+  eventually always size of synced == 3
+
+  # Infinitely often ([]<>P): the heartbeat keeps firing forever!
+  always eventually heartbeat == 1
+
+  never gets stuck

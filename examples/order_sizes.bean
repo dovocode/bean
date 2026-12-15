@@ -1,0 +1,32 @@
+program Order sizes
+  function accepted
+    takes packs: Int
+    returns Bool
+    let pieces = 12 * packs
+    pieces is at least 120 and pieces is at most 12000
+
+  function rejected
+    takes packs: Int
+    returns Bool
+    packs is less than 10 or packs is greater than 1000
+
+  law exact_range
+    then accepted is packs => packs is at least 10 and packs is at most 1000
+
+  law same_decision
+    then accepted is packs => not rejected(packs)
+
+  law minimum_order
+    for any packs: Int
+    when accepted(packs)
+    then packs is at least 10
+
+  law outside_the_range
+    for any packs: Int
+    when packs is less than 10 or packs is greater than 1000
+    then accepted(packs) is false
+
+  law maximum_order
+    for any packs: Int
+    when not rejected(packs)
+    then packs is at most 1000

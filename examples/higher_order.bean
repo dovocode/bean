@@ -1,0 +1,52 @@
+theory Function Reasoning
+
+  # Two functions are equal when they agree on every input.
+  law same_answers_mean_same_function
+    for any Item: Type
+    for any Answer: Type
+    for any first: Item -> Answer
+    for any second: Item -> Answer
+    given agree: for every item: Item, first item is second item
+    then first is second
+    prove automatically
+
+  # A function of two inputs is compared one input at a time.
+  law same_prices_mean_same_price_list
+    for any Product: Type
+    for any Region: Type
+    for any listed: Product -> Region -> Nat
+    for any charged: Product -> Region -> Nat
+    given agree: for every product: Product, for every region: Region, listed product region is charged product region
+    then listed is charged
+    prove automatically
+
+  # A caller cannot tell two equal callbacks apart.
+  law equal_callbacks_give_equal_results
+    for any Item: Type
+    for any summarize: (Item -> Nat) -> Nat
+    for any count: Item -> Nat
+    for any tally: Item -> Nat
+    given agree: for every item: Item, count item is tally item
+    then summarize count is summarize tally
+    prove automatically
+
+  # The callback fact is used at the two calls inside the larger call.
+  law equal_callbacks_inside_a_call
+    for any Item: Type
+    for any combine: Nat -> Nat -> Nat
+    for any count: Item -> Nat
+    for any tally: Item -> Nat
+    for any early: Item
+    for any late: Item
+    given agree: for every item: Item, count item is tally item
+    then combine (count early) (count late) is combine (tally early) (tally late)
+    prove automatically
+
+  # The fact may point the other way.
+  law agreement_in_either_direction
+    for any Item: Type
+    for any first: Item -> Item
+    for any second: Item -> Item
+    given agree: for every item: Item, second item is first item
+    then first is second
+    prove automatically

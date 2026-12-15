@@ -1,0 +1,6 @@
+theory Receipt
+  law keep_the_receipt
+    for any paid: Prop
+    given receipt: paid
+    then paid
+    ask matching_fact

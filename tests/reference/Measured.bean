@@ -1,0 +1,15 @@
+program Measured
+  # The last recursive step starts at zero and ends below zero.
+  function keep<T>
+    takes remaining: Int
+    takes item: T
+    returns T
+    decreases remaining
+    if remaining is less than 0
+      item
+    else
+      keep(remaining - 1, item)
+
+  law keeps_the_item<T>
+    for any item: T
+    then keep(0, item) is item

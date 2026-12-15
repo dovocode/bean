@@ -1,0 +1,15 @@
+program Receipt
+  type Positive = Int where it is greater than 0
+
+  function charge
+    takes amount: Positive
+    returns Int
+    amount
+
+  law one_receipt
+    for any total: Int
+    when total is at least 2
+    there is paid: Int where paid + 1 is total
+
+  proof one_receipt
+    witness paid = charge(total - 1)

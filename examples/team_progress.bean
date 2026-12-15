@@ -1,0 +1,19 @@
+model Team Progress
+  symmetric group workers (1..3)
+    finished starts at 0
+
+  rule finish for worker in workers
+    must run eventually
+    when worker.finished is 0
+    set worker.finished to 1
+
+  on every run
+    every worker in workers:
+      worker.finished is 0 until always worker.finished is 1
+
+  on every run
+    some worker in workers: eventually always worker.finished is 1
+
+  on every run
+    every worker in workers:
+      always step (next worker.finished is at least worker.finished)

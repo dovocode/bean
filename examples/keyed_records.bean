@@ -1,0 +1,66 @@
+theory Keyed Records
+  universe u
+  universe v
+
+  # A key determines which values can be stored under it.
+  data Record (Key : Type u) (Value : Key -> Type v) : Key -> Type (max u v)
+    save (key : Key) (value : Value key) : Record Key Value key
+
+  function read_record
+    takes Key: Type u
+    takes Value: Key -> Type v
+    takes key: Key
+    takes record: Record Key Value key
+    returns Value key
+    match record
+      Record.save stored value => value
+
+  law reading_preserves_the_value
+    for any Key: Type u
+    for any Value: Key -> Type v
+    for any key: Key
+    for any value: Value key
+    then read_record Key Value key (Record.save key value) is value
+    by definition
+
+  law saving_again_preserves_the_record
+    for any Key: Type u
+    for any Value: Key -> Type v
+    for any key: Key
+    for any record: Record Key Value key
+    then record is Record.save key (read_record Key Value key record)
+    induct on record
+    case save stored value
+      by definition
+
+  # The second index has the type selected by the first.
+  proposition Saved (Key : Type u) (Value : Key -> Type v) : (for every key: Key, Value key -> Prop)
+    confirm (key : Key) (value : Value key) : Saved Key Value key value
+
+  law a_saved_value_has_a_record
+    for any Key: Type u
+    for any Value: Key -> Type v
+    for any key: Key
+    for any value: Value key
+    given receipt: Saved Key Value key value
+    then there is record: Record Key Value key, read_record Key Value key record is value
+    induct on receipt
+    case confirm stored item
+      choose Record.save stored item
+      by definition
+
+  # Return a function that attaches its input to the value it produces.
+  function with_key
+    takes Key: Type u
+    takes Value: Key -> Type v
+    takes lookup: for every key: Key, Value key
+    returns Key -> (pair k: Key, Value k)
+    fun key: Key => pack key with lookup key
+
+  law attached_key_matches
+    for any Key: Type u
+    for any Value: Key -> Type v
+    for any lookup: for every key: Key, Value key
+    for any key: Key
+    then (with_key Key Value lookup key).1 is key
+    by definition

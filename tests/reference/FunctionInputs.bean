@@ -1,0 +1,25 @@
+program Function inputs
+  enum Shipping
+    standard
+    express
+
+  fn old_rate(method: Shipping) -> Int
+    match method
+      standard => 0
+      express => 5
+
+  fn new_rate(method: Shipping) -> Int
+    match method
+      standard => 0
+      express => 10
+
+  law shipping_rates_differ
+    then old_rate is not new_rate
+
+  enum Maybe<T>
+    nothing
+    some(value: T)
+
+  law every_rate_can_increase<T>
+    for any rate: fn(Maybe<T>) -> Int
+    then rate is not item => rate(item) + 1

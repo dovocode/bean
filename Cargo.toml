@@ -1,0 +1,10 @@
+[package]
+name = "bean"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "A readable language for checking state machines"
+
+# The optional wasm/Cargo.toml compiles the same CLI with this feature.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("wasm"))'] }

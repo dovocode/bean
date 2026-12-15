@@ -1,0 +1,203 @@
+# SOLVED 1: Byzantine Generals with 4 Nodes & 1 Traitor (n = 3f + 1, Lamport OM(1))
+#
+# While 3 generals with 1 traitor is IMPOSSIBLE (examples/impossible/byzantine_3f.bean),
+# adding a 4th general (1 Commander + 3 Lieutenants) makes Byzantine Agreement SOLVABLE!
+# Every loyal lieutenant collects 3 votes (1 from Commander + 2 relayed by peers)
+# and decides by majority (2 of 3).
+#
+# Run: bean check examples/solved/byzantine_4nodes.bean
+model Byzantine Four Generals OM1
+  enum Order: none, attack, retreat
+  enum Traitor: undecided, commander, lt1, lt2, lt3
+
+  traitor: Traitor = undecided
+  cmd order: Order = none
+
+  # Round 1: Order received directly from Commander
+  lt1 cmd: Order = none
+  lt2 cmd: Order = none
+  lt3 cmd: Order = none
+
+  # Round 2: Orders relayed between lieutenants (from -> to)
+  r12: Order = none
+  r13: Order = none
+  r21: Order = none
+  r23: Order = none
+  r31: Order = none
+  r32: Order = none
+
+  # Final decisions (majority of 3 received values)
+  lt1 dec: Order = none
+  lt2 dec: Order = none
+  lt3 dec: Order = none
+
+  # Adversary chooses which single general is the traitor (4 cases)
+  rule pick traitor commander
+    if traitor is undecided
+    then traitor = commander
+
+  rule pick traitor lt1
+    if traitor is undecided
+    then traitor = lt1
+
+  rule pick traitor lt2
+    if traitor is undecided
+    then traitor = lt2
+
+  rule pick traitor lt3
+    if traitor is undecided
+    then traitor = lt3
+
+  # Round 1: Loyal Commander broadcasts attack (or retreat) identically to all 3 lieutenants
+  rule loyal commander sends attack
+    if traitor is not undecided and traitor is not commander and cmd order is none
+    then
+      cmd order = attack
+      lt1 cmd = attack
+      lt2 cmd = attack
+      lt3 cmd = attack
+
+  rule loyal commander sends retreat
+    if traitor is not undecided and traitor is not commander and cmd order is none
+    then
+      cmd order = retreat
+      lt1 cmd = retreat
+      lt2 cmd = retreat
+      lt3 cmd = retreat
+
+  # Round 1: Traitor Commander sends arbitrary (possibly conflicting) orders to each lieutenant!
+  rule traitor commander sends attack to lt1
+    if traitor is commander and lt1 cmd is none
+    then lt1 cmd = attack
+
+  rule traitor commander sends retreat to lt1
+    if traitor is commander and lt1 cmd is none
+    then lt1 cmd = retreat
+
+  rule traitor commander sends attack to lt2
+    if traitor is commander and lt2 cmd is none
+    then lt2 cmd = attack
+
+  rule traitor commander sends retreat to lt2
+    if traitor is commander and lt2 cmd is none
+    then lt2 cmd = retreat
+
+  rule traitor commander sends attack to lt3
+    if traitor is commander and lt3 cmd is none
+    then lt3 cmd = attack
+
+  rule traitor commander sends retreat to lt3
+    if traitor is commander and lt3 cmd is none
+    then lt3 cmd = retreat
+
+  # Round 2: Loyal lieutenants honestly relay what they heard from Commander
+  rule loyal lt1 relays
+    if traitor is not lt1 and lt1 cmd is not none and r12 is none
+    then
+      r12 = lt1 cmd
+      r13 = lt1 cmd
+
+  rule loyal lt2 relays
+    if traitor is not lt2 and lt2 cmd is not none and r21 is none
+    then
+      r21 = lt2 cmd
+      r23 = lt2 cmd
+
+  rule loyal lt3 relays
+    if traitor is not lt3 and lt3 cmd is not none and r31 is none
+    then
+      r31 = lt3 cmd
+      r32 = lt3 cmd
+
+  # Round 2: Traitor lieutenant can send ANY lie independently to each loyal peer!
+  rule traitor lt1 relays attack to lt2
+    if traitor is lt1 and lt1 cmd is not none and r12 is none
+    then r12 = attack
+
+  rule traitor lt1 relays retreat to lt2
+    if traitor is lt1 and lt1 cmd is not none and r12 is none
+    then r12 = retreat
+
+  rule traitor lt1 relays attack to lt3
+    if traitor is lt1 and lt1 cmd is not none and r13 is none
+    then r13 = attack
+
+  rule traitor lt1 relays retreat to lt3
+    if traitor is lt1 and lt1 cmd is not none and r13 is none
+    then r13 = retreat
+
+  rule traitor lt2 relays attack to lt1
+    if traitor is lt2 and lt2 cmd is not none and r21 is none
+    then r21 = attack
+
+  rule traitor lt2 relays retreat to lt1
+    if traitor is lt2 and lt2 cmd is not none and r21 is none
+    then r21 = retreat
+
+  rule traitor lt2 relays attack to lt3
+    if traitor is lt2 and lt2 cmd is not none and r23 is none
+    then r23 = attack
+
+  rule traitor lt2 relays retreat to lt3
+    if traitor is lt2 and lt2 cmd is not none and r23 is none
+    then r23 = retreat
+
+  rule traitor lt3 relays attack to lt1
+    if traitor is lt3 and lt3 cmd is not none and r31 is none
+    then r31 = attack
+
+  rule traitor lt3 relays retreat to lt1
+    if traitor is lt3 and lt3 cmd is not none and r31 is none
+    then r31 = retreat
+
+  rule traitor lt3 relays attack to lt2
+    if traitor is lt3 and lt3 cmd is not none and r32 is none
+    then r32 = attack
+
+  rule traitor lt3 relays retreat to lt2
+    if traitor is lt3 and lt3 cmd is not none and r32 is none
+    then r32 = retreat
+
+  # Round 3: Majority decision (2 of 3 votes wins!)
+  rule lt1 decides attack
+    if traitor is not lt1 and lt1 dec is none and lt1 cmd is not none and r21 is not none and r31 is not none
+      and ((lt1 cmd is attack and r21 is attack) or (lt1 cmd is attack and r31 is attack) or (r21 is attack and r31 is attack))
+    then lt1 dec = attack
+
+  rule lt1 decides retreat
+    if traitor is not lt1 and lt1 dec is none and lt1 cmd is not none and r21 is not none and r31 is not none
+      and ((lt1 cmd is retreat and r21 is retreat) or (lt1 cmd is retreat and r31 is retreat) or (r21 is retreat and r31 is retreat))
+    then lt1 dec = retreat
+
+  rule lt2 decides attack
+    if traitor is not lt2 and lt2 dec is none and lt2 cmd is not none and r12 is not none and r32 is not none
+      and ((lt2 cmd is attack and r12 is attack) or (lt2 cmd is attack and r32 is attack) or (r12 is attack and r32 is attack))
+    then lt2 dec = attack
+
+  rule lt2 decides retreat
+    if traitor is not lt2 and lt2 dec is none and lt2 cmd is not none and r12 is not none and r32 is not none
+      and ((lt2 cmd is retreat and r12 is retreat) or (lt2 cmd is retreat and r32 is retreat) or (r12 is retreat and r32 is retreat))
+    then lt2 dec = retreat
+
+  rule lt3 decides attack
+    if traitor is not lt3 and lt3 dec is none and lt3 cmd is not none and r13 is not none and r23 is not none
+      and ((lt3 cmd is attack and r13 is attack) or (lt3 cmd is attack and r23 is attack) or (r13 is attack and r23 is attack))
+    then lt3 dec = attack
+
+  rule lt3 decides retreat
+    if traitor is not lt3 and lt3 dec is none and lt3 cmd is not none and r13 is not none and r23 is not none
+      and ((lt3 cmd is retreat and r13 is retreat) or (lt3 cmd is retreat and r23 is retreat) or (r13 is retreat and r23 is retreat))
+    then lt3 dec = retreat
+
+  # BYZANTINE AGREEMENT: All loyal lieutenants ALWAYS reach the exact same decision!
+  whenever traitor is not lt1 and traitor is not lt2 and lt1 dec is not none and lt2 dec is not none,
+    lt1 dec == lt2 dec
+  whenever traitor is not lt2 and traitor is not lt3 and lt2 dec is not none and lt3 dec is not none,
+    lt2 dec == lt3 dec
+  whenever traitor is not lt1 and traitor is not lt3 and lt1 dec is not none and lt3 dec is not none,
+    lt1 dec == lt3 dec
+
+  # LOYAL COMMANDER VALIDITY: If Commander is loyal, every loyal lieutenant obeys Commander!
+  whenever traitor is not commander and traitor is not lt1 and lt1 dec is not none, lt1 dec == cmd order
+  whenever traitor is not commander and traitor is not lt2 and lt2 dec is not none, lt2 dec == cmd order
+  whenever traitor is not commander and traitor is not lt3 and lt3 dec is not none, lt3 dec == cmd order

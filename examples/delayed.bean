@@ -1,0 +1,12 @@
+model Delayed
+  seconds = 0
+  delay = 0
+  ready = 0
+
+  # Each tick copies the previous values. The first 1 reaches ready on tick three.
+  fair rule tick
+    increase seconds by 1
+    set delay to seconds
+    set ready to delay
+
+  eventually ready is 1

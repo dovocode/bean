@@ -1,0 +1,26 @@
+# LAWS.bean — Human-Owned Laws (read-only contract; AI/developers must prove every law!)
+#
+# Run the Bend v2-style merge gate:
+#   bean verdict --show-proof examples/bend_v2_laws/PROOF.bean
+laws Game and App Laws
+  import "app.bean"
+
+  # LAW 1: No sequence of moves from start() can ever reach victory!
+  law cant_win (for any moves: List<Move>)
+    is_won(replay(start(), moves)) == false
+
+  # LAW 2: Adding two positive numbers strictly grows both inputs.
+  law positive_grows (for any a: Positive, b: Positive)
+    add_positive(a, b) > a
+
+  # LAW 3: Every even integer has a half (plain-English existential `there is`).
+  law every_even_has_half (for any x: Int)
+    there is h: Int where h + h == 2 * x
+
+  # LAW 4: Every list has a list of double its length (polymorphic existential!).
+  law doubled_list_exists<T> (for any xs: List<T>)
+    there is ys: List<T> where list_len(ys) == 2 * list_len(xs)
+
+  # LAW 5: Explicit `parallel(a, b)` matches sequential `2 * sum_to(n)`.
+  law parallel_matches_sequential (for any n: Int)
+    parallel_double_sum(n) == 2 * sum_to(n)

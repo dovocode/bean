@@ -1,0 +1,14 @@
+model Clock Reset
+  for any limit >= 1
+  ticks = 0
+
+  fair rule tick
+    increase ticks by 1
+
+  fair rule reset
+    when ticks is at least limit
+    set ticks to 0
+
+  # Watch the reset itself, including the readings before and after it.
+  on every run
+    always eventually (ticks is at least limit and step (next ticks is less than ticks))

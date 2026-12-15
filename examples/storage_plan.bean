@@ -1,0 +1,17 @@
+program Storage plan
+  function over_limit
+    takes used: Int
+    takes included: Int
+    returns Bool
+    let extra = if used is at most included then 0 else used - included
+    let charge = 10 + 2 * extra
+    charge is greater than 100
+
+  function unlimited
+    takes used: Int
+    returns Bool
+    false
+
+  law plans_differ
+    for any included: Int
+    then unlimited is not used => over_limit(used, included)

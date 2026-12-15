@@ -1,0 +1,37 @@
+program Orders
+  enum List<T>
+    empty
+    item(value: T, rest: List<T>)
+
+  parallel function count<T>
+    takes orders: List<T>
+    returns Int
+    match orders
+      empty => 0
+      item(_, rest) => 1 + count(rest)
+
+  function update<A, B>
+    takes change: fn(A) -> B
+    takes orders: List<A>
+    returns List<B>
+    match orders
+      empty => empty
+      item(value, rest) => item(change(value), update(change, rest))
+
+  law updates_keep_the_order_count<A, B>
+    for any change: fn(A) -> B
+    for any orders: List<A>
+    then count(update(change, orders)) is count(orders)
+    prove by induction on orders
+
+  law keeping_each_value_keeps_the_list<T>
+    for any orders: List<T>
+    then update(x => x, orders) is orders
+    prove by induction on orders
+
+  law two_updates_in_order<A, B, C>
+    for any first: fn(A) -> B
+    for any second: fn(B) -> C
+    for any orders: List<A>
+    then update(second, update(first, orders)) is update(x => second(first(x)), orders)
+    prove by induction on orders

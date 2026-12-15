@@ -1,0 +1,23 @@
+program Bindings
+  fn swap_and_subtract(left: Int, right: Int) -> Int
+    ensures result is right - left
+    let left, right = parallel(right, left)
+    left - right
+
+  fn keep_if_equal(left: Int, right: Int) -> Int
+    ensures result is right
+    if left is right then left else right
+
+  fn charge(n: Int) -> Int
+    requires n > 0
+    n
+
+  fn twice<T>(f: fn(T) -> T, x: T) -> T
+    f(f(x))
+
+  fn visit<T>(f: fn(T) -> Int, x: T) -> Int
+    f(twice(a => a, x))
+
+  fn pay(n: Int) -> Int
+    requires n > 0
+    visit(charge, n)

@@ -1,0 +1,26 @@
+# IMPOSSIBLE THEORY 5: Unbounded Pigeonhole Principle Violation
+#
+# Try to place (holes + 1) pigeons into `holes` pigeonholes with NO two pigeons
+# ever sharing a hole — for ANY number of holes >= 1!
+#
+# Run: bean prove examples/impossible/pigeonhole.bean
+# Result: Bean's symbolic QF_LIA prover disproves the claim and automatically
+#         synthesizes the minimal witness (holes = 1) and the exact failing trace.
+model Pigeonhole Impossibility
+  for any holes >= 1
+
+  pigeons placed = 0
+  occupied holes = 0
+
+  rule place in empty hole
+    if pigeons placed < holes + 1 and occupied holes < holes
+    then
+      pigeons placed += 1
+      occupied holes += 1
+
+  rule place in already occupied hole
+    if pigeons placed < holes + 1 and occupied holes == holes
+    then pigeons placed += 1
+
+  # Impossible promise: every placed pigeon gets its own exclusive hole!
+  always pigeons placed == occupied holes

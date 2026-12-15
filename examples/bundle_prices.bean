@@ -1,0 +1,22 @@
+program Bundle prices
+  function regular
+    takes price: Int
+    takes items: Int
+    takes code: Int
+    returns Int
+    if price == 50 and items == 10 and code == 20 then price - 2 else price
+
+  function offer
+    takes price: Int
+    takes items: Int
+    takes code: Int
+    takes base: Int
+    returns Int
+    if price == base + 100 and items == 12 and code == 42
+      price - 1
+    else
+      regular(price, items, code)
+
+  law new_discount
+    for any base: Int
+    then regular is not (p, n, c) => offer(p, n, c, base)

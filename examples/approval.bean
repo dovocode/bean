@@ -1,0 +1,34 @@
+theory Approval
+  # The same rule works for any three conditions.
+  law either_route_works
+    for any paid: Prop
+    for any invited: Prop
+    for any allowed: Prop
+    given route: paid or invited
+    given ticket: paid implies allowed
+    given guest: invited implies allowed
+    then allowed
+    solve
+
+  law explain_each_route
+    for any paid: Prop
+    for any invited: Prop
+    for any allowed: Prop
+    given route: paid or invited
+    given ticket: paid implies allowed
+    given guest: invited implies allowed
+    then allowed
+    split on route
+    case inl payment
+      use ticket payment
+    case inr invitation
+      use guest invitation
+
+  law a_refusal_rules_out_payment
+    for any paid: Prop
+    for any allowed: Prop
+    given ticket: paid implies allowed
+    given refused: allowed implies False
+    then paid implies False
+    by contradiction as possible
+    solve

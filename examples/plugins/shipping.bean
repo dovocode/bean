@@ -1,0 +1,6 @@
+theory Shipping
+  law keep_the_tracking_update
+    for any shipped: Prop
+    given tracking: shipped
+    then shipped
+    ask matching_fact

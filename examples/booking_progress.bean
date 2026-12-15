@@ -1,0 +1,23 @@
+model Booking Progress
+  seats taken starts at 0
+
+  rule reserve
+    must run eventually
+    when seats taken is less than 2
+    increase seats taken by 1
+
+  rule cancel
+    when seats taken is 2
+    decrease seats taken by 1
+
+  always seats taken is at least 0
+
+  # If a seat keeps opening up, the room keeps filling up.
+  on every run
+    always eventually (seats taken is 1)
+    implies always eventually (seats taken is 2)
+
+  # Either cancellations stop, or the room keeps returning to one booking.
+  on every run
+    eventually always (seats taken is 2)
+    or always eventually (seats taken is 1)

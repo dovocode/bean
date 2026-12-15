@@ -1,0 +1,42 @@
+theory Packing an order
+
+  data Boxed (Item: Type): Nat -> Type
+    empty: Boxed Item 0
+    add (size: Nat) (item: Item) (rest: Boxed Item size): Boxed Item (size + 1)
+
+  proposition Even: Nat -> Prop
+    zero: Even 0
+    add_two (size: Nat) (previous: Even size): Even (size + 2)
+
+  law pack_two_items
+    for any Item: Type
+    for any sample: Item
+    then Nonempty (Boxed Item 2)
+    prove automatically
+
+  law six_items_make_pairs
+    then Even 6
+    prove automatically
+
+  law find_a_receipt
+    for any sent: Nat -> Prop
+    for any received: Nat -> Prop
+    for any order: Nat
+    given shipped: sent order
+    given delivery: for every n: Nat, sent n implies received n
+    then there is parcel: Nat, sent parcel and received parcel
+    prove automatically
+
+  law pack_a_signed_record
+    for any Key: Type
+    for any Record: Key -> Type
+    for any first: Key
+    for any second: Key
+    given same: first is second
+    given signed: Record first
+    for any review: (Record second -> Nat) -> Nat
+    for any score: Record second -> Nat
+    for any grade: Record second -> Nat
+    given equivalent: for every r: Record second, score r is grade r
+    then Nonempty (Boxed (Record second) 1) and review score is review grade
+    prove automatically

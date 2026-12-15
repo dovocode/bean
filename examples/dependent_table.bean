@@ -1,0 +1,27 @@
+theory Table Lookup
+
+  # The callback takes the row first. The cell type uses the column first.
+  function read_cell
+    infer Cell: Nat -> Nat -> Type
+    takes lookup: for every row: Nat, for every column: Nat, Cell column row
+    takes r: Nat
+    takes c: Nat
+    returns Cell c r
+    lookup r c
+
+  law read_at_two_and_four
+    then read_cell (fun x => fun y => Fin.last (x + 2 * y)) 2 4 is Fin.last 10
+    by definition
+
+  # The last argument gives the key type. The lookup gives its result type.
+  function read_at
+    infer Key: Type
+    infer Value: Key -> Type
+    takes lookup: for every key: Key, Value key
+    takes index: Key
+    returns Value index
+    lookup index
+
+  law last_in_row
+    then read_at (fun row => Fin.last (row + 1)) 3 is Fin.last 4
+    by definition

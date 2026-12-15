@@ -1,0 +1,16 @@
+theory Square storage
+  data Samples (A: Type) (B: Type) (C: Type): Type
+    save (empty: A) (small: B) (large: C): Samples A B C
+
+  # A square has one slot per cell and one extra slot for the label.
+  function sample
+    infer Slots: Nat -> Type
+    takes label: Slots 0
+    takes single: Slots 1
+    takes grid: Slots 2
+    returns Samples (Slots 0) (Slots 1) (Slots 2)
+    Samples.save label single grid
+
+  law keep_all_three
+    then sample (Fin.last 0) (Fin.last 1) (Fin.last 4) is Samples.save (Fin.last 0) (Fin.last 1) (Fin.last 4)
+    by definition

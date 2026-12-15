@@ -1,0 +1,49 @@
+theory Checked Packages
+  universe u
+
+  # The length is part of the type.
+  data Pack (T : Type u) : Nat -> Type u
+    empty : Pack T 0
+    add (n : Nat) (item : T) (rest : Pack T n) : Pack T (n + 1)
+
+  function single
+    takes T: Type u
+    takes item: T
+    returns Pack T 1
+    Pack.add 0 item Pack.empty
+
+  proposition Paired : Nat -> Prop
+    none : Paired 0
+    two (n : Nat) (previous : Paired n) : Paired (n + 2)
+
+  # At every step the next number must also be allowed.
+  coinductive KeepsCounting : Nat -> Prop
+    step (n : Nat) (later : KeepsCounting (n + 1)) : KeepsCounting n
+
+  law pack_one
+    for any T: Type u
+    for any item: T
+    then Nonempty (Pack T 1)
+    construct
+    use single T item
+
+  law four_is_paired
+    then Paired 4
+    use Paired.two 2 (Paired.two 0 Paired.none)
+
+  law counting_can_continue
+    for any start: Nat
+    then KeepsCounting start
+    coinduct with KeepsCounting keeping n where n is at least start
+    introduce n bound
+    arithmetic
+    arithmetic
+
+  law replace_equal_lengths
+    for any n: Nat
+    for any m: Nat
+    given same: n is m
+    given proof: Paired n
+    then Paired m
+    rewrite backwards same
+    use proof

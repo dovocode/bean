@@ -1,0 +1,4 @@
+theory Tile count
+  law find_the_side
+    then there is side: Nat, side * side is 289
+    ask layout

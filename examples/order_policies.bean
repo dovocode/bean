@@ -1,0 +1,13 @@
+program Order policies
+  function approve_both
+    takes approved: fn(Int, Int) -> Bool
+    returns Bool
+    approved(42, 36) and approved(75, 48)
+
+  function approve_swapped
+    takes approved: fn(Int, Int) -> Bool
+    returns Bool
+    approved(42, 48) and approved(75, 36)
+
+  law swapping_changes_the_decision
+    then approve_both is not approve_swapped

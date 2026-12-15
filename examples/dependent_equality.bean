@@ -1,0 +1,92 @@
+theory Dependent Equality
+  universe u
+
+  data Slot (Item: Type): Nat -> Type
+    empty: Slot Item 0
+    fill (size: Nat) (item: Item) (rest: Slot Item size): Slot Item (size + 1)
+
+  # Direct transport across equal keys in forward and reversed orientation.
+  law transport_record
+    for any Key: Type u
+    for any Record: Key -> Type u
+    for any first: Key
+    for any second: Key
+    given same: first is second
+    given record: Record first
+    then Nonempty (Record second)
+    prove automatically
+
+  law transport_record_reversed
+    for any Key: Type u
+    for any Record: Key -> Type u
+    for any first: Key
+    for any second: Key
+    given same: second is first
+    given record: Record first
+    then Nonempty (Record second)
+    prove automatically
+
+  # Follow a chain of mixed-orientation equalities across keys.
+  law transport_across_chain
+    for any Key: Type u
+    for any Record: Key -> Type u
+    for any first: Key
+    for any middle: Key
+    for any target: Key
+    given first_eq: first is middle
+    given second_eq: target is middle
+    given record: Record first
+    then Nonempty (Record target)
+    prove automatically
+
+  # Transport when a dependent fact refers to the transported value.
+  law preserve_valid_record
+    for any Key: Type u
+    for any Record: Key -> Type u
+    for any Valid: for every key: Key, Record key -> Prop
+    for any first: Key
+    for any second: Key
+    given same: first is second
+    given record: Record first
+    given valid: Valid first record
+    then there is moved: Record second, Valid second moved
+    prove automatically
+
+  # Transport across computed indices when neither side is a variable.
+  law transport_computed_index
+    for any Key: Type u
+    for any Record: Key -> Type u
+    for any tag: Nat -> Key
+    for any first: Nat
+    for any middle: Nat
+    for any target: Nat
+    given step1: tag first is tag middle
+    given step2: tag target is tag middle
+    given record: Record (tag first)
+    then Nonempty (Record (tag target))
+    prove automatically
+
+  # Transport an indexed data family across equal sizes.
+  law transport_slot_size
+    for any Item: Type
+    for any expected: Nat
+    for any actual: Nat
+    given same: expected is actual + 1
+    given slot: Slot Item expected
+    then Nonempty (Slot Item (actual + 1))
+    prove automatically
+
+  # Transport across two equal indices simultaneously.
+  law transport_table_cell
+    for any Row: Type u
+    for any Column: Type u
+    for any Cell: Row -> Column -> Type u
+    for any r1: Row
+    for any r2: Row
+    for any c1: Column
+    for any c2: Column
+    given same_row: r1 is r2
+    given same_col: c2 is c1
+    given cell: Cell r1 c1
+    then Nonempty (Cell r2 c2)
+    prove automatically

@@ -1,0 +1,33 @@
+program First invoice free
+  enum Invoices
+    finished
+    invoice(amount: Int, rest: Invoices)
+
+  function waive
+    takes amount: Int
+    returns Int
+    0
+
+  function collect
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    amount
+
+  function total_due
+    takes template current: fn(Int) -> Int
+    takes invoices: Invoices
+    returns Int
+    match invoices
+      finished => 0
+      invoice(amount, rest) =>
+        let paid = if amount is greater than 0 then current(amount) else 0
+        paid + total_due(collect, rest)
+
+  function first_invoice_free
+    takes invoices: Invoices
+    returns Int
+    total_due(waive, invoices)
+
+  law pay_only_the_last_two
+    then first_invoice_free(invoice(5, invoice(7, invoice(2, finished)))) is 9

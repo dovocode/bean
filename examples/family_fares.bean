@@ -1,0 +1,20 @@
+program Family fares
+  function regular
+    takes adult: Int
+    takes child: Int
+    returns Int
+    adult + child
+
+  function family
+    takes adult: Int
+    takes child: Int
+    takes base: Int
+    returns Int
+    if adult + child == 3 * base + 90 and adult - child == base + 30
+      adult + child - 5
+    else
+      adult + child
+
+  law a_family_can_save
+    for any base: Int
+    then regular is not (a, c) => family(a, c, base)

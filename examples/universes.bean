@@ -1,0 +1,39 @@
+theory Reusable Values
+  universe u
+  universe v
+
+  # The same function can keep a number or a type.
+  function keep
+    takes A: Type u
+    takes value: A
+    returns A
+    value
+
+  function put_together
+    takes A: Type u
+    takes B: A -> Type v
+    takes first: A
+    takes second: B first
+    returns pair x: A, B x
+    pack first with second
+
+  law numbers_stay_the_same
+    then keep Nat 42 is 42
+    by definition
+
+  law types_stay_the_same
+    then keep Type Nat is Nat
+    by definition
+
+  law each_side_keeps_its_level
+    for any B: Type v
+    for any A: B -> Type u
+    for any b: B
+    for any a: A b
+    then (put_together B A b a).2 is a
+    by definition
+
+  law a_type_and_a_number
+    for any n: Nat
+    then (put_together Type (fun key: Type => key) Nat n).2 is n
+    by definition

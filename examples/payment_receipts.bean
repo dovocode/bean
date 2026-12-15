@@ -1,0 +1,30 @@
+program Payment receipts
+  import "payment_batches.bean"
+
+  function countdown
+    takes payment: fn(Int) -> Int
+    takes remaining: Int
+    returns Int
+    requires remaining is at least 0
+    bend remaining
+      when remaining is 0 => 0
+      otherwise => payment(remaining) + fork(remaining - 1)
+
+  function pay_countdown
+    takes start: Int
+    returns Int
+    requires start is at least 0
+    countdown(charge, start)
+
+  io function report
+    takes payment: fn(Int) -> Int
+    takes amount: Int
+    returns Int
+    requires amount is greater than 0
+    print "Paid", payment(amount)
+    amount
+
+  io function receipt
+    takes amount: Int
+    returns Int
+    if amount is greater than 0 then report(charge, amount) else 0

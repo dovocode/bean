@@ -1,0 +1,15 @@
+helper matching_fact
+  for any goal
+    assumption
+  for both
+    both
+  for either
+    left
+    right
+  for an equality
+    by definition
+    rewrite any equality
+  for a witness
+    choose any value
+  for any goal
+    apply any fact

@@ -1,0 +1,55 @@
+program Peano Arithmetic
+
+  enum Nat
+    zero
+    succ(pred: Nat)
+
+  fn add(a: Nat, b: Nat) -> Nat
+    match a
+      zero    => b
+      succ(n) => succ(add(n, b))
+
+  fn mul(a: Nat, b: Nat) -> Nat
+    match a
+      zero    => zero
+      succ(n) => add(b, mul(n, b))
+
+  fn double(n: Nat) -> Nat
+    match n
+      zero    => zero
+      succ(k) => succ(succ(double(k)))
+
+  parallel fn to_int(n: Nat) -> Int
+    match n
+      zero    => 0
+      succ(k) => 1 + to_int(k)
+
+  guarantee add_zero (for any n: Nat)
+    add(n, zero) == n
+
+  guarantee add_succ (for any a: Nat, b: Nat)
+    add(a, succ(b)) == succ(add(a, b))
+
+  guarantee add_comm (for any a: Nat, b: Nat)
+    add(a, b) == add(b, a)
+
+  guarantee add_assoc (for any a: Nat, b: Nat, c: Nat)
+    add(add(a, b), c) == add(a, add(b, c))
+
+  guarantee double_is_add (for any n: Nat)
+    double(n) == add(n, n)
+
+  guarantee mul_zero (for any n: Nat)
+    mul(n, zero) == zero
+
+  guarantee mul_succ (for any a: Nat, b: Nat)
+    mul(a, succ(b)) == add(a, mul(a, b))
+
+  guarantee mul_comm (for any a: Nat, b: Nat)
+    mul(a, b) == mul(b, a)
+
+  guarantee mul_distrib_left (for any a: Nat, b: Nat, c: Nat)
+    mul(a, add(b, c)) == add(mul(a, b), mul(a, c))
+
+  guarantee to_int_add (for any a: Nat, b: Nat)
+    to_int(add(a, b)) == to_int(a) + to_int(b)

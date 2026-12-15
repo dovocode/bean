@@ -1,0 +1,24 @@
+theory Shipping labels
+
+  data Parcel: Nat -> Type
+    label (order: Nat): Parcel 0
+    wrap (layers: Nat) (inside: Parcel layers): Parcel (layers + 1)
+
+  function read_label
+    takes layers: Nat
+    takes parcel: Parcel layers
+    returns Nat
+    match parcel
+      Parcel.label order => order
+      Parcel.wrap n inside => read_label n inside
+
+  # Read the same order number after opening 150 layers.
+  law keep_the_order_number
+    for any order: Nat
+    then there is parcel: Parcel 150, read_label 150 parcel is order
+    prove automatically
+
+  law next_order
+    for any order: Nat
+    then there is parcel: Parcel 2, read_label 2 parcel is order + 1
+    prove automatically

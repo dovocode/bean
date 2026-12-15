@@ -1,0 +1,37 @@
+theory Seat rows
+  # The first row has one seat. Each new row has one more.
+  function seats
+    takes rows: Nat
+    returns Nat
+    match rows
+      zero => 0
+      one more than previous => seats previous + (previous + 1)
+
+  law add_row
+    for any n: Nat
+    then seats (n + 1) is seats n + (n + 1)
+    by definition
+
+  law count_seats
+    for any rows: Nat
+    then 2 * seats rows is rows * (rows + 1)
+    induct on rows
+    case zero
+      by definition
+    case one more than previous counted
+      unfold seats
+      solve
+
+  law seats_left
+    for any rows: Nat
+    for any sold: Nat
+    given enough: sold is at most seats rows
+    then seats rows - sold + sold is seats rows
+    arithmetic
+
+  law sold_out
+    for any available: Nat
+    for any requested: Nat
+    given full: requested is at least available
+    then available - requested is 0
+    arithmetic

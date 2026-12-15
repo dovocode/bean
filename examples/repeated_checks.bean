@@ -1,0 +1,11 @@
+theory Repeated checks
+  law keep_status
+    for any step: Nat -> Nat
+    for any ready: Nat -> Prop
+    for any current: Nat
+    given stable: current is step current
+    given confirmed: ready (step current)
+    then ready current
+    search
+      rewrite any equality
+      assumption

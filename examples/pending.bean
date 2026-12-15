@@ -1,0 +1,34 @@
+program Pending payments
+  single-use enum Ticket
+    fresh(amount: Int)
+
+  enum Payment
+    pending(finish: single-use fn(Int) -> Int)
+    cancelled
+
+  function redeem
+    takes ticket: Ticket
+    returns Int
+    match ticket
+      fresh(amount) => amount
+
+  function schedule
+    takes ticket: Ticket
+    returns Payment
+    pending(fee => redeem(ticket) + fee)
+
+  function deliver<single-use T>
+    takes item: T
+    returns T
+    item
+
+  function collect
+    takes payment: Payment
+    returns Int
+    match payment
+      pending(finish) => finish(2)
+      cancelled => 0
+
+  law scheduled_total
+    for any amount: Int
+    then collect(deliver(schedule(fresh(amount)))) is amount + 2
