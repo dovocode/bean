@@ -810,7 +810,7 @@ func TestStoredCallback(t *testing.T) {
     alias := payment
     if Collect(payment) != 9 { t.Fatal("wrong total") }
     defer func() {
-        if err := recover(); err != "single-use callback already called" {
+        if err := recover(); err != "single-use value already consumed" {
             t.Fatalf("expected a second call to fail, got %v", err)
         }
     }()
@@ -828,7 +828,7 @@ try {
   collect(copy);
   throw new Error("used a copy to pay twice");
 } catch (error) {
-  if (!(error instanceof Error && error.message === "single-use callback already called")) throw error;
+  if (!(error instanceof Error && error.message === "invalid or consumed single-use value")) throw error;
 }
 TS
   compile_ts check.ts
