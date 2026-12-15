@@ -28,6 +28,49 @@ function graph(dot, state = x => x.replaceAll('"', ''), action = x => x) {
   return rows.sort();
 }
 
+// Compare all outgoing edges of each full state with its symmetry representative.
+// The acting core travels with its line and value when core numbers change.
+function checkSymmetry() {
+  const source = readFileSync("examples/solved/mesi_symmetric.bean", "utf8");
+  const project = state => {
+    const fields = Object.fromEntries(state.split(", ").map(field => field.split(" = ")));
+    const cores = [1,2,3,4].map(i => {
+      const line = fields[`cores ${i} line`], value = fields[`cores ${i} val`];
+      assert(line && value);
+      return line + ":" + value;
+    });
+    return {cores, key: JSON.stringify([fields.memory, fields.latest, [...cores].sort()])};
+  };
+  function read(model, count) {
+    write("cache.bean", model);
+    const rows = graph(run(bean, "check", "cache.bean", "--graph"));
+    const outgoing = new Map(), roots = [];
+    for (const row of rows) {
+      if (row.startsWith("start ")) {
+        roots.push(project(row.slice(6)).key);
+        continue;
+      }
+      const [from, label, to] = row.split(" | ");
+      const [, action, core] = label.match(/^(.+) \(([1-4])\)$/);
+      if (!outgoing.has(from)) outgoing.set(from, []);
+      outgoing.get(from).push([action, project(from).cores[Number(core)-1], project(to).key].join("|"));
+    }
+    assert.equal(outgoing.size, count);
+    const groups = new Map();
+    for (const [state, edges] of outgoing) {
+      const {key} = project(state);
+      edges.sort();
+      if (groups.has(key)) assert.deepEqual(edges, groups.get(key), state);
+      groups.set(key, edges);
+    }
+    assert.equal(groups.size, 198);
+    return {roots, groups};
+  }
+  const full = read(source.replaceAll("symmetric group", "group"), 1920);
+  assert.deepEqual(read(source, 198), full);
+  console.log("MESI matched all 1,920 states and their labeled successors to 198 symmetry representatives.");
+}
+
 // TLC 2.19 labels actions by operator name and drops their arguments. Check the
 // original Spec first, then expose each finite binding with a named conjunction.
 // Folding the binding names must reproduce the original labeled multigraph.
@@ -288,6 +331,7 @@ for (const state of pending) {
     const roots = expected.filter(row => row.startsWith("start ")).length;
     console.log(name, "passed in TLC, Bean, Rust, Go and TypeScript.", roots, roots === 1 ? "root," : "roots,", expected.length - roots, "labeled edges.");
   }
+  checkSymmetry();
   // Weaken just the TypeScript input. This keeps both states and every unlabeled edge.
   const source = readFileSync("examples/choices.bean", "utf8");
   write("broken.bean", source.replace(/  rule stay[^]*?(?=  rule reset)/, ""));

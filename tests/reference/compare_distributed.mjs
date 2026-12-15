@@ -292,20 +292,30 @@ try {
   }
   console.log("Finish Jobs: Bean and TLC agree on progress with and without fair completion.");
 
-  for (const file of ["Inbox.tla", "Inbox.cfg"]) {
-    copyFileSync(join("tests/reference", file), join(work, file));
+  copyFileSync("tests/reference/Inbox.tla", join(work, "Inbox.tla"));
+  const config = readFileSync("tests/reference/Inbox.cfg", "utf8");
+  const queue = readFileSync("tests/targets/inbox.bean", "utf8");
+  for (const capacity of [1, 2, 3]) {
+    const name = "inbox" + capacity;
+    writeFileSync(join(work, "Inbox.cfg"), config.replace("Capacity = 2", "Capacity = " + capacity));
+    const source = join(work, name + ".bean");
+    writeFileSync(source, queue.replace("max 2", "max " + capacity).replace("<= 2", "<= " + capacity));
+    const dot = name + ".dot";
+    execFileSync("java", [...tlcArgs(), "-dump", "dot", dot, "Inbox"], { cwd: work });
+    const reference = parseDot(join(work, dot), label =>
+      label.match(/jobs = <<([^>]*)>>/)[1].replaceAll(" ", ""),
+    );
+    const Inbox = compileBeanTS(work, source, name);
+    const inbox = exploreBean(Inbox, ["submit one", "submit two", "process"], state =>
+      Array.from({length: state.value("jobs len")}, (_, i) => state.value(`jobs slot ${i}`)).join(","),
+    );
+    // Every nonempty queue has one predecessor by append and one outgoing pop.
+    assert.equal(inbox.states.size, 2 ** (capacity + 1) - 1);
+    assert.equal(inbox.edges.size, 2 * (inbox.states.size - 1));
+    assert.deepEqual(inbox.states, reference.states);
+    assert.deepEqual(inbox.edges, reference.edges);
+    console.log(`Inbox capacity ${capacity} matched TLC on ${inbox.states.size} queues and ${inbox.edges.size} edges.`);
   }
-  execFileSync("java", [...tlcArgs(), "-dump", "dot", "inbox.dot", "Inbox"], { cwd: work });
-  const inboxRef = parseDot(join(work, "inbox.dot"), (label) =>
-    label.match(/jobs = <<([^>]*)>>/)[1].replaceAll(" ", ""),
-  );
-  const Inbox = compileBeanTS(work, "tests/targets/inbox.bean", "inbox");
-  const inbox = exploreBean(Inbox, ["submit one", "submit two", "process"], (state) =>
-    Array.from({ length: state.value("jobs len") }, (_, i) => state.value(`jobs slot ${i}`)).join(","),
-  );
-  assert.deepEqual(inbox.states, inboxRef.states);
-  assert.deepEqual(inbox.edges, inboxRef.edges);
-  console.log(`Inbox: Bean and TLC agree on all ${inbox.states.size} queues and ${inbox.edges.size} directed edges.`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

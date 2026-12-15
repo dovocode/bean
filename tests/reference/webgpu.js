@@ -1,7 +1,15 @@
 // The first line holds signed integers. The rest is shader source, never JS.
 const text = await new Response(Deno.stdin.readable).text();
 const split = text.indexOf("\n");
-const values = Int32Array.from(text.slice(0, split).split(" "), Number);
+const input = text.slice(0, split).trim();
+if (split < 0 || !input) throw new Error("expected at least one signed integer");
+const values = Int32Array.from(input.split(/\s+/), token => {
+  const n = Number(token);
+  if (!/^[+-]?\d+$/.test(token) || n < -2147483648 || n > 2147483647) {
+    throw new Error("expected a signed 32-bit integer");
+  }
+  return n;
+});
 const entryPoint = Deno.args[0];
 const reduce = entryPoint.startsWith("reduce_");
 const adapter = await navigator.gpu.requestAdapter();
