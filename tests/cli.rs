@@ -2049,9 +2049,24 @@ fn claims_postconditions_and_calculations_cannot_hide_bad_calls() {
 }
 
 #[test]
+fn a_valid_witness_cannot_hide_an_undefined_public_validator() {
+    let source = with_charge("  type Billed = Int where charge(it) is it
+  law paid
+    there is amount: Billed
+    where amount is 1
+    witness amount = 1");
+    for command in [&["verdict"][..], &["emit", "rust"], &["emit", "go"], &["emit", "typescript"]] {
+        let out = bean(command, &source, &[]);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && out.stdout.is_empty(), "{command:?}");
+        assert!(err.contains("Billed_calls_charge") && err.contains("counterexample: it = 0"), "{err}");
+    }
+}
+
+#[test]
 fn a_later_witness_uses_the_first_value_in_its_type_and_claim() {
     for (ty, payment) in [("Billed", "amount"), ("Int", "charge(amount)")] {
-        let source = with_charge(&format!("  type Billed = Int where charge(it) is it
+        let source = with_charge(&format!("  type Billed = Int where if it > 0 then charge(it) is it else false
   law paid
     for any x: Int
     when x >= 2

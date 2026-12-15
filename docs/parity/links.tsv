@@ -39,7 +39,7 @@ G01	A06,P01	src/generate.rs	tests/cli.rs#integer_exports_refuse_unsupported_prog
 G02	G01	src/lean/codegen.rs	tests/generated.sh
 G03	G01	src/lean/codegen.rs	tests/generated.sh,tests/division.rs,tests/numeric.sh
 G04	G03	src/lean/codegen.rs	tests/literals.rs#print_preserves_unicode_quotes_and_hashes_but_ignores_trailing_comments,tests/receipt_text.sh
-G05	G02,G03	src/lean/parser/calls.rs	tests/cli.rs#claims_postconditions_and_calculations_cannot_hide_bad_calls,tests/numeric.sh
+G05	G02,G03	src/lean/parser/calls.rs	tests/cli.rs#claims_postconditions_and_calculations_cannot_hide_bad_calls,tests/cli.rs#only_earlier_guards_can_justify_a_call,tests/cli.rs#a_later_witness_uses_the_first_value_in_its_type_and_claim,tests/cli.rs#a_valid_witness_cannot_hide_an_undefined_public_validator,tests/numeric.sh
 G06	G02	src/lean/codegen.rs	tests/single_use_callbacks.rs,tests/generated.sh,tests/ownership.sh
 G07	G06	src/bend/eval.rs	tests/parallel_payments.rs
 G08	G05,G07	src/lean/codegen.rs	tests/generated.sh,tests/numeric.sh,tests/ownership.sh

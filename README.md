@@ -179,6 +179,12 @@ In [Checkout](examples/checkout.bean), `charge` takes a positive amount. The che
 
 Run `cargo run -- verdict examples/checkout.bean`. Bean checks both the result and the input to `charge`. Change `at most` to `less than`. The result still looks nonnegative, but the new branch calls `charge(0)`. Bean reports `counterexample: total = 0` and blocks code generation.
 
+Bean also checks each type's public validator. Even if a proof only uses positive amounts, a caller can pass zero to `is_billed`. Guard the call inside the type so the validator can return `false` safely.
+
+```bean
+  type Billed = Int where if it > 0 then charge(it) is it else false
+```
+
 The same rule applies inside a proof. In [Receipt](examples/receipt.bean), the fee is 1 and the remaining payment must be positive.
 
 ```bean
