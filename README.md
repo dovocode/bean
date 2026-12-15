@@ -2254,7 +2254,9 @@ Run `bash tests/node.sh` with Node.js, its headers and a C compiler to test a co
 
 Run `bash tests/python.sh` with Python 3.9 or later, its development headers and a C compiler. It builds a CPython extension and checks source, async and offline proofs.
 
-Run `bash tests/arm64.sh` with the [ARM64 worker setup](#use-a-library-built-for-another-cpu) and ARM64 `libffi.so.8` in the guest filesystem. It compares two ways to send proof steps and rejects a wrong numeric answer under QEMU. On a native ARM64 Linux machine with glibc and `libffi.so.8`, run `bash tests/native-arm64.sh`. The manual [Native ARM64 verification](.github/workflows/native-arm64.yml) workflow checks the runner architecture before running the Rust tests, native plugin checks and offline theory examples on an ARM64 Linux runner.
+Run `bash tests/native-arm64.sh` on an Apple silicon Mac or an ARM64 Linux machine. The script checks the CPU, Rust host and executable architecture before testing the CLI, native libraries, callbacks and offline theory examples. Use a native terminal on macOS. A Rosetta shell or an Intel build fails the architecture check. Linux also requires glibc and `libffi.so.8` for mixed numeric arguments. The manual [Native ARM64 verification](.github/workflows/native-arm64.yml) workflow covers Linux.
+
+For emulation, run `bash tests/arm64.sh` with the [ARM64 worker setup](#use-a-library-built-for-another-cpu) and ARM64 `libffi.so.8` in the guest filesystem. It compares two ways to send proof steps and rejects a wrong numeric answer under QEMU.
 
 Run `bash tests/solvers.sh` with Z3 and cvc5 on `PATH` to check both SMT-LIB interfaces and replay their answers offline.
 
