@@ -19,6 +19,9 @@ use crate::prove::smt::{solve, Formula, LinLe, SolveResult};
 
 const KERNEL_MAX_NODES: usize = 8_000;
 const KERNEL_MAX_UNFOLD_PASSES: usize = 24;
+// Closed equalities can require a long chain of dependent computations
+// (e.g. build an array, update it, then compute an index and read it).
+const CLOSED_EQUALITY_PASSES: usize = 64;
 
 #[derive(Debug, Clone)]
 pub enum ProofTerm {
@@ -858,7 +861,12 @@ fn check_branch(
             kg.rebuild();
             // All rewrites have been checked. Once the two terms share a
             // class, expanding other recursive calls cannot change equality.
-            kg.unfold_until(program, |g| {
+            let passes = if op == GoalOp::Eq && env.is_empty() {
+                CLOSED_EQUALITY_PASSES
+            } else {
+                KERNEL_MAX_UNFOLD_PASSES
+            };
+            kg.unfold_until(program, passes, |g| {
                 op == GoalOp::Eq && g.find_immut(lhs_id) == g.find_immut(rhs_id)
             });
             if kg.proves_goal(lhs_id, op, rhs_id, assumptions) {
@@ -1194,11 +1202,11 @@ impl KernelGraph {
     }
 
     fn unfold_all(&mut self, program: &Program) {
-        self.unfold_until(program, |_| false);
+        self.unfold_until(program, KERNEL_MAX_UNFOLD_PASSES, |_| false);
     }
 
-    fn unfold_until(&mut self, program: &Program, done: impl Fn(&Self) -> bool) {
-        for _ in 0..KERNEL_MAX_UNFOLD_PASSES {
+    fn unfold_until(&mut self, program: &Program, passes: usize, done: impl Fn(&Self) -> bool) {
+        for _ in 0..passes {
             if done(self) || self.total_nodes >= KERNEL_MAX_NODES || !self.unfold_step(program) {
                 break;
             }

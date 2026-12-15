@@ -1,4 +1,6 @@
 program Persistent arrays
+  import "pair.bean"
+
   # The last cell stores the value returned for an index outside the array.
   enum Cells<T>
     empty_cells(fallback: T)
@@ -52,3 +54,15 @@ program Persistent arrays
       items
     else
       array_put(items, index, change(array_get(items, index)))
+
+  # Bend 2 uses the low bits of an unsigned index for a power-of-two array.
+  fn wrapped_index<T>(items: Cells<T>, index: Int) -> Int
+    let size = array_length(items)
+    if size == 0 or index < 0 then index else index % size
+
+  fn array_get_wrapped<T>(items: Cells<T>, index: Int) -> T
+    array_get(items, wrapped_index(items, index))
+
+  fn array_exchange_wrapped<T>(items: Cells<T>, index: Int, next: T) -> Pair<Cells<T>, T>
+    let at = wrapped_index(items, index)
+    pair_of(array_put(items, at, next), array_get(items, at))

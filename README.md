@@ -611,6 +611,8 @@ Import [array.bean](lib/array.bean) in a program to use small, immutable arrays.
 
 `array_fill(3, 5)` makes three cells. `array_at_depth(2, 5)` makes four. Indexes start at zero. Reads outside the array return the fill value. Invalid writes and swaps leave the array unchanged. Mapping also transforms the fallback value. Cells form a linked list, so indexing can visit every cell.
 
+For Bend 2 style wrapping, use `array_get_wrapped` and `array_exchange_wrapped`. On four cells, indexes 0, 4 and 8 select the same cell. The exchange returns a pair with the updated array and the old value. Negative indexes and empty arrays keep the default behavior.
+
 ## Limit the size of an inbox
 
 Run `cargo run -- check tests/targets/inbox.bean`. The [inbox](tests/targets/inbox.bean) has seven reachable states and twelve enabled transitions.

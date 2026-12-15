@@ -191,7 +191,7 @@ B19	B18	Bend:bend2/base.bend,Bend:tests/base/	examples/peano.bean,tests/numeric.
 B20	B19	Bend:bend2/base.bend	-
 B21	B19	Bend:bend2/base.bend,Bend:tests/io/args_bytes.bend	tests/literals.rs#print_preserves_unicode_quotes_and_hashes_but_ignores_trailing_comments,tests/receipt_text.sh
 B22	B18	Bend:bend2/base.bend	examples/lists.bean
-B23	B07,B19	Bend:bend2/base.bend,Bend:tests/io/array_depth_bound.bend	tests/arrays.sh,examples/array_prices.bean
+B23	B07,B19	Bend:bend2/base.bend,Bend:tests/io/array_depth_bound.bend,Bend:tests/run/array_wrap_index.bend	tests/arrays.sh,examples/array_prices.bean,tests/reference/compare_bend.sh
 B24	B23,B35	Bend:bend2/base.bend	examples/atomic_counter.bean,tests/processes.rs#two_atomic_writers_observe_different_previous_values
 B25	B17	Bend:bend2/effs/,Bend:tests/io/	tests/parallel_payments.rs#io_checks_arguments_printed_values_and_the_return_expression
 B26	B25	Bend:bend2/effs/process_run.c,Bend:bend2/effs/process_run.js	tests/cli.rs#a_plugin_host_gets_literal_arguments_and_its_proof_is_checked

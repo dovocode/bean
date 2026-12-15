@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional B06, B12, B15, B37, B44 comparison against the pinned Bend 2 distribution.
+# Optional B06, B12, B15, B23, B37, B44 comparison against the pinned Bend 2 distribution.
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -12,7 +12,8 @@ if [[ $(git hash-object "$work/BendTT.lean") != 0d09917090253086151ccfc849864ec3
 fi
 cargo build --offline --locked --quiet
 bean=$(realpath "${CARGO_TARGET_DIR:-target}/debug/bean")
-cp tests/reference/{AddZero,Tickets}.bend examples/{typed_proofs,tickets}.bean "$work"
+cp tests/reference/{AddZero,Tickets,Depth}.bend examples/{typed_proofs,tickets}.bean "$work"
+prices=$(realpath examples/array_prices.bean)
 cd "$work"
 reject() {
   local error=$1
@@ -84,3 +85,16 @@ for (const id of [0, 7, 42]) {
 }
 JS
 echo "BendTT rejection checks and compiled ticket comparisons passed."
+
+# In a depth-two array, writing index 4 and reading index 8 both select
+# cell zero. Encode the returned old and new prices in one number.
+expression='100 * pair_second(exchange_price(4)) + array_get_wrapped(pair_first(exchange_price(4)), 8)'
+result=$("$bean" run "$prices" "$expression")
+test "${result%% *}" = 517
+bend Depth.bend --verdict | grep -Fx 'ALL PROOFS CHECK'
+test "$(bend Depth.bend)" = "${result%% *}"
+bend Depth.bend -o depth
+bend Depth.bend -o depth.js
+test "$(./depth)" = "${result%% *}"
+test "$(node depth.js)" = "${result%% *}"
+echo "Bend and Bean agreed on wrapped exchange and read."
