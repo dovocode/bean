@@ -760,3 +760,45 @@ program P2
         "{err}"
     );
 }
+
+#[test]
+fn moving_a_project_rechecks_definitions_and_rejects_an_unchecked_dependency() {
+    let dir = TempDir::new("relocated");
+    dir.write(
+        "original/shared/first.bean",
+        include_str!("../examples/first_item.bean"),
+    );
+    dir.write(
+        "original/shared/reader.bean",
+        "theory Reader\n  import \"first.bean\"",
+    );
+    let entry = dir.write(
+        "original/app.bean",
+        "theory Library
+  import \"shared/reader.bean\"
+
+  law first_price
+    then first Nat 0 (Pack.add 0 42 Pack.empty) is 42
+    by definition",
+    );
+    assert!(run_bean("verdict", &entry, &[]).status.success());
+    fs::rename(dir.path.join("original"), dir.path.join("moved")).unwrap();
+    let moved = dir.path.join("moved/app.bean");
+    let out = run_bean("verdict", &moved, &[]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let dependency = dir.path.join("moved/shared/first.bean");
+    let source = fs::read_to_string(&dependency).unwrap();
+    for change in ["use sorry", "use by admit"] {
+        fs::write(&dependency, source.replace("by definition", change)).unwrap();
+        let out = run_bean("verdict", &moved, &[]);
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success() && error.contains("first.bean") && error.contains("not allowed"),
+            "{error}"
+        );
+    }
+}

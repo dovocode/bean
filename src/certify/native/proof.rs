@@ -4,6 +4,7 @@ mod higher_order;
 mod plugin;
 mod search;
 mod smtlib;
+mod tautology;
 mod witness;
 use super::*;
 use std::rc::Rc;
@@ -259,6 +260,8 @@ impl Checker {
                     .map_err(|e| e.context(|why| format!("line {} (ask {id}): {why}", line.number)))?;
             } else if s == "prove automatically" {
                 self.automatic(g, line)?;
+            } else if s == "tautology" {
+                self.tautology(g, line)?;
             } else if s == "search" {
                 self.search(g, line, &rest[..end])?;
                 lines = &rest[end..];

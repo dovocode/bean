@@ -1,0 +1,83 @@
+theory Propositional Logic
+
+  # 'tautology' proves any claim that follows constructively from the
+  # shape of 'and', 'or', 'implies', True and False. Write 'not p' as
+  # 'p implies False'. Run 'bean emit bean' to see the steps it found.
+
+  law swap_both
+    for any paid: Prop
+    for any packed: Prop
+    then (paid and packed) implies (packed and paid)
+    tautology
+
+  law either_route
+    for any card: Prop
+    for any cash: Prop
+    for any paid: Prop
+    given by_card: card implies paid
+    given by_cash: cash implies paid
+    given offered: card or cash
+    then paid
+    tautology
+
+  law curry
+    for any a: Prop
+    for any b: Prop
+    for any c: Prop
+    then ((a and b) implies c) implies (a implies (b implies c))
+    tautology
+
+  law spread_over_or
+    for any a: Prop
+    for any b: Prop
+    for any c: Prop
+    then (a and (b or c)) implies ((a and b) or (a and c))
+    tautology
+
+  law de_morgan
+    for any a: Prop
+    for any b: Prop
+    then ((a or b) implies False) implies ((a implies False) and (b implies False))
+    tautology
+
+  law contrapositive
+    for any a: Prop
+    for any b: Prop
+    then (a implies b) implies ((b implies False) implies (a implies False))
+    tautology
+
+  # Excluded middle has no constructive proof. Its double negation does.
+  law not_not_excluded_middle
+    for any a: Prop
+    then ((a or (a implies False)) implies False) implies False
+    tautology
+
+  law triple_negation
+    for any a: Prop
+    then (((a implies False) implies False) implies False) implies (a implies False)
+    tautology
+
+  law nested_premise
+    for any a: Prop
+    for any b: Prop
+    for any c: Prop
+    then ((a implies b) implies c) implies (b implies c)
+    tautology
+
+  # Facts about values are treated as opaque propositions.
+  law opaque_facts
+    for any n: Nat
+    for any ready: Nat -> Prop
+    given either: (ready n) or (n is 0)
+    given start: (n is 0) implies (ready n)
+    then ready n
+    tautology
+
+  # Ordinary steps can prepare the goal first.
+  law after_a_step
+    for any a: Prop
+    for any b: Prop
+    given both_hold: a and b
+    then b or False
+    left
+    tautology

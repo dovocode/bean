@@ -262,11 +262,14 @@ impl Checker {
     ) -> ProofResult<()> {
         let steps: Vec<_> = proof
             .iter()
-            .map(|text| Line {
-                text,
-                number: header.number,
-                index: header.index,
-                indent: header.indent,
+            .map(|step| {
+                let text = step.trim_start();
+                Line {
+                    text,
+                    number: header.number,
+                    index: header.index,
+                    indent: header.indent + step.len() - text.len(),
+                }
             })
             .collect();
         if self.show {

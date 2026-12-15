@@ -179,7 +179,7 @@ pub(super) fn attempts<'a, 's>(
         for line in &rest[..end] {
             if let Some(id) = line.text.strip_prefix("ask ") {
                 identifier(id)?;
-            } else if line.text != "prove automatically"
+            } else if !matches!(line.text, "prove automatically" | "tautology")
                 && dynamic_rule(line.text).is_none()
                 && !super::starts_proof_block(line.text)
             {
@@ -263,6 +263,12 @@ pub(super) fn search_rules<'a>(
         .collect()
 }
 
+// A found proof marks nested steps, such as the proof of a 'have', with leading spaces.
+fn nested_step(number: usize, indent: usize, step: &str) -> (usize, usize, String) {
+    let text = step.trim_start();
+    (number, indent + step.len() - text.len(), text.into())
+}
+
 impl Script {
     pub(super) fn source(&self, header: &str) -> String {
         let mut text = format!("{header}\n");
@@ -304,7 +310,7 @@ impl Script {
                 continue;
             }
             let search = text == "search" && lines.peek().is_some_and(|(_, (_, i, _))| i > indent);
-            if !search && text != "prove automatically" && !text.starts_with("ask ") {
+            if !search && !matches!(text.as_str(), "prove automatically" | "tautology") && !text.starts_with("ask ") {
                 output.push((*number, *indent, text.clone()));
                 continue;
             }
@@ -317,13 +323,13 @@ impl Script {
             }
             if found.clone().nth(1).is_none() {
                 let (_, steps) = found.next().unwrap();
-                output.extend(steps.iter().map(|s| (*number, *indent, s.clone())));
+                output.extend(steps.iter().map(|s| nested_step(*number, *indent, s)));
                 continue;
             }
             output.push((*number, *indent, "first that works".into()));
             for (_, steps) in found {
                 output.push((*number, indent + 2, "try".into()));
-                output.extend(steps.iter().map(|s| (*number, indent + 4, s.clone())));
+                output.extend(steps.iter().map(|s| nested_step(*number, indent + 4, s)));
             }
         }
         Script(output)

@@ -647,7 +647,7 @@ pub fn portable(source: &str, saved: Option<&str>, options: &TheoryOptions) -> R
     }
     let body = input.collect::<Vec<_>>();
     for line in &body {
-        if matches!(line.text, "search" | "prove automatically")
+        if matches!(line.text, "search" | "prove automatically" | "tautology")
             || ["ask ", "using ", "import ", "tactic ", "helper "]
                 .iter()
                 .any(|p| line.text.starts_with(p))
