@@ -13,6 +13,8 @@ const digest = path => createHash("sha256").update(readFileSync(path)).digest("h
 const suite = "tests/parity.sh";
 const stages = [...read(suite).matchAll(/^run_comparison (?:node|bash) (\S+)/gm)].map(m => m[1]);
 const standalone = [
+  "tests/reference/handlers.sh", "tests/reference/workloads.sh",
+  "tests/reference/tariffs.sh", "tests/reference/sorts.sh",
   "tests/checkout.sh", "tests/native.sh", "tests/native-arm64.sh",
   "tests/solvers.sh", "tests/node.sh", "tests/python.sh", "tests/wasm.sh",
   "tests/webgpu.sh", "tests/metal.sh", "tests/reference/compare_gpu.sh", "tests/reference/compare_bend.sh",
@@ -21,6 +23,7 @@ const pointers = new Set([...requirements.values()].flatMap(r => r.pointers));
 const examples = [...pointers].filter(p => /^examples\/[\w/]+\.bean$/.test(p)).sort();
 const commands = new Map([
   ...[suite, ...standalone].map(p => [p, ["bash", p]]),
+  ["tests/reference/projects.mjs", ["node","tests/reference/projects.mjs","audit"]],
   ...examples.map(p => [p, [join(process.env.CARGO_TARGET_DIR ?? "target", "debug/bean"),
     p === "examples/swap.bean" ? "prove" : "check", p]]),
 ]);
@@ -32,6 +35,9 @@ for (const path of pointers) {
 
 function inspect(path, exit, out, err) {
   if (exit !== 0) {
+    if (path === "tests/reference/projects.mjs" && exit === 2 && /^Missing pinned source:/.test(err)) return "blocked";
+    if (path === "tests/reference/workloads.sh" && exit === 2 && /^Missing Bend reference:/.test(err)) return "blocked";
+    if (path === "tests/reference/sorts.sh" && exit === 2 && /^Missing pinned Rocq fixture:/.test(err)) return "blocked";
     if (path === "tests/metal.sh" && exit === 2 && err.trim() === "Metal execution requires macOS.") return "blocked";
     if (path === "tests/native-arm64.sh" && /Native ARM64 verification requires/.test(err)) return "blocked";
     return "failed";

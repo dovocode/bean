@@ -2,6 +2,8 @@
 
 Bean checks rules about functions and state machines. It is written in Rust and can generate Rust, Go and TypeScript.
 
+See [the latest checks](docs/parity/last-58.md) for proof search, readable notation, model recovery and local IO.
+
 Start with the [parity map](docs/parity/map.md) for dependencies and the [work list](docs/parity/README.md) for individual requirements. The [full parity plan](docs/parity-plan.md) defines the release criteria. The [comparison checklist](docs/parity.md) shows what Bean already tests against Lean 4, Coq/Rocq, Bend 2 and TLA+.
 
 Bean can [load native libraries](#use-a-native-library), [run a helper through its own runtime](#run-a-helper-through-its-own-runtime) or [solve some laws without the original plugin](#check-a-theory-when-a-plugin-is-missing).

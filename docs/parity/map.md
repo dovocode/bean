@@ -65,7 +65,7 @@ Run `TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.m
 | Question | Current answer | Required next evidence |
 | --- | --- | --- |
 | Does each requirement have a place in the map? | All 270 have an ID, a path to V07, a source and an example check. | Review the proposed dependencies and split combined behaviors into individual cases. |
-| Which have local starting points? | 212 have a related test, example or check. 58 have no recorded pointer. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
+| Which have local starting points? | All 270 have starting points. See the [scope of the last 58](last-58.md) for what each one measures. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
 | Which upstream files have a candidate? | 37,626 paths match a file or directory reference. 3,639 are unassigned. | Review all 41,265 paths. A directory match gives a place to start. It never certifies a declaration or test. |
 | Who signs off? | A07 is open. No individual assignments are assumed. | Record a named implementer and independent reviewer, versions, budget, inputs, commands and evidence per case. |
 

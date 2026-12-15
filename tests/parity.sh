@@ -11,10 +11,14 @@ run_comparison() {
 }
 run_comparison node tests/evidence.mjs test
 run_comparison node tests/linked.mjs test
+run_comparison node docs/parity/review.mjs test
+run_comparison node tests/packages.mjs
 run_comparison node docs/parity/changes.mjs test
 node tests/evidence.mjs list | diff -u docs/parity/rust-cases.tsv -
 run_comparison bash tests/certified.sh
 run_comparison bash tests/reference/compare_proofs.sh
+run_comparison bash tests/reference/instances.sh
+run_comparison bash tests/reference/operators.sh
 run_comparison bash tests/generated.sh
 run_comparison bash tests/ownership.sh
 run_comparison bash tests/numeric.sh
