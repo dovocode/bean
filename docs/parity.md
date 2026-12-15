@@ -22,6 +22,8 @@ Each checked box covers the behavior in that row. The open items below track dif
 
 ### Lean 4 and Rocq
 
+- [x] **Replay constructive logic.** [Eleven laws](../examples/propositional.bean) use `tautology`. The [tests](../tests/propositional.rs) check explicit steps, altered scripts, search limits, false claims and claims that require a classical case split. [Follow one verdict](parity/trace.md) through the checker.
+
 - [x] **Retry a proof after partial progress.** [Tactic choices](../examples/tactic_choices.bean) checks optional and nested attempts, pending goals and restoration after failure. The [CLI tests](../tests/tactic_choices.rs) check replay and reject invalid exports.
 
 - [x] **Save and replay proofs.** [The Lean suite](../tests/certified.sh) discovers theories in `examples/` and `examples/plugins/`. It replays the saved steps against the original claims with an empty `PATH`, checks each Lean export and audits the reported axioms. The [Rocq suite](../tests/reference/compare_proofs.sh) compiles the corresponding files and checks each theorem's assumptions.
@@ -46,6 +48,15 @@ Each checked box covers the behavior in that row. The open items below track dif
 
 ### Bend 2
 
+Run `bash tests/reference/compare_bend.sh` for the extra checks below. They need Lean, Bend 2.0.40, Clang with its standard headers, Node and TypeScript. Set `BENDTT_LEAN` if `bend2/bendtt.lean` is outside the Bend installation. The script checks the kernel's Git blob ID against the pinned version.
+
+- [x] **Check changed proofs at the right stage.** Bend refuses an unsafe dependency shared by two laws. The independent BendTT checker rejects a changed rewrite, a different witness, a duplicated single-use value and a live use of erased evidence for `Empty`. Bean separately replays four of its own laws and rejects a changed rewrite and constructor argument. Bean does not read BendTT artifacts.
+- [x] **Redeem the same ticket.** Bend's native, C and JavaScript builds return 7. A Node client compares Bend's ES module with Bean's compiled TypeScript on tickets 0, 7 and 42.
+
+- [x] **Preserve printed text.** [The receipt test](../tests/receipt_text.sh) compares the bytes produced by Bean, Rust, Go and TypeScript, including an empty line, an emoji, a combining accent, a literal `#` and a format marker.
+
+- [x] **Use generic helpers in Bean.** [Library tests](../tests/result_helpers.rs) check failed and successful calls, error order and state after a failed debit. [Clients](../tests/result_helpers.sh) exercise the generated libraries. Lean and Rocq compile the 82 laws in [Bean's library](../lib/base.bean). The Lean check permits only `propext`, `Classical.choice` and `Quot.sound`. Rocq reports all 82 closed under the global context. These checks cover Bean's helpers independently of Bend's Base library. The billing example uses division, which the proof exporters do not translate.
+
 - [x] **Keep laws separate.** [The proof file](../examples/bend_v2_laws/PROOF.bean) imports its sibling laws. The CLI tests reject skipped laws. The [kernel tests](../src/lean/kernel.rs) reject forged rewrites and missing cases.
 - [x] **Compare accepted and rejected programs.** The [Bend comparisons](../tests/reference/compare_proofs.sh) check witnesses, recursive seat counts, nested tickets and parallel batches. For [ticket batches](../examples/ticket_batches.bean), both tools return 9 for tickets worth 7 and 2. Both reject using the left result twice.
 - [x] **Run generated code.** [Target tests](../tests/generated.sh) compile and run Rust, Go and strict TypeScript. Rust moves single-use tickets. Go and TypeScript rely on the Bean source check. TypeScript runs the two calls sequentially.
@@ -62,6 +73,9 @@ Each checked box covers the behavior in that row. The open items below track dif
 - [ ] **Match all ownership and runtime behavior.** Bean requires an explicit `single-use fn` signature and a direct lambda for a returned single-use callback. Bean supports reusable function templates. General syntax templates, effects and device execution still differ. Graphics checks are separate and device-specific.
 
 ### TLA+ and TLC
+
+- [x] **Test a pair of rules and count duplicates.** The [door example](../examples/choices.bean) checks both orders with a hidden intermediate state. TLC uses explicit finite witnesses. [Fruit bags](../examples/fruit_bags.bean) has six states and five labeled steps. The [reference model](../tests/reference/FruitBags.tla) uses TLC's Bags module.
+- [x] **Reproduce a failed safety sample.** [CLI tests](../tests/simulation.rs) replay the failing seed, including the branch number. Bean uses its own scheduler. This does not compare the random sequence to TLC.
 
 - [x] **Compare generated TypeScript graphs with TLC.** [Peterson](../tests/reference/compare.mjs) and [the distributed suite](../tests/reference/compare_distributed.mjs) compare reachable states and directed edges for mutual exclusion, two-phase commit, leader election and a bounded inbox. The distributed suite drops TLC self-loops. The [inbox table](../tests/targets/inbox.txt) also checks each disabled action and the order of queued values in all three targets.
 - [x] **Compare labeled choices with TLC.** The [labeled graph suite](../tests/reference/compare_choices.mjs) compares all starts, states and explicit transitions across TLC, Bean, Rust, Go and TypeScript. Door choices has four labeled transitions, the broker has 114, two-phase commit has 146 and Raft has 1,323. Removing one self-loop from just the TypeScript input fails the comparison.

@@ -1,4 +1,5 @@
 // Evidence for Rust tests linked from the spreadsheet. No requirement sign-off.
+import { requirements } from "../docs/parity/requirements.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -29,19 +30,14 @@ function discover() {
     }
   }
 
-  const parents = new Set();
-  for (const row of read(links).trimEnd().split("\n").slice(1)) {
-    const [id, , , refs] = row.split("\t");
-    assert(!parents.has(id) && /^[A-Z]\d\d$/.test(id), "Invalid requirement " + id);
-    parents.add(id);
-    for (const ref of refs.split(",")) {
+  for (const {id, pointers} of requirements.values()) {
+    for (const ref of pointers) {
       if (!ref.match(/^tests\/\w+\.rs(#|$)/)) continue;
       const matches = [...tests.keys()].filter(k => k === ref || k.startsWith(ref + "#"));
       assert(matches.length, id + " has no runnable test for " + ref);
       for (const key of matches) tests.get(key).add(id);
     }
   }
-  assert.equal(parents.size, 270);
   const rows = ["case\trequirements"];
   for (const key of [...tests.keys()].sort()) {
     const ids = [...tests.get(key)].sort();
@@ -99,7 +95,20 @@ function parseResults(test, output, expected) {
   });
 }
 
-function checkReport(dir, expected, current) {
+function spreadsheet(rows, revision) {
+  const casesByParent = new Map([...requirements.keys()].map(id => [id, []]));
+  for (const {id, parents} of rows) {
+    for (const parent of parents.split(",")) casesByParent.get(parent).push(id);
+  }
+  const lines = ["id\trequirement\trust_case_count\tpassed_rust_cases\trevision\tsign_off\texample_check\tbean_leads"];
+  for (const {id, task, check, pointers} of requirements.values()) {
+    const passed = casesByParent.get(id).sort();
+    lines.push([id, task, passed.length, passed.join(","), revision, "open", check, pointers.join(",")].join("\t"));
+  }
+  return lines.join("\n") + "\n";
+}
+
+function checkReport(dir, expected, current, create = false) {
   const report = JSON.parse(read(join(dir, "run.json")));
   assert.deepEqual(report.context, current, "Stale revision, inventory or toolchain");
   const rows = [];
@@ -113,6 +122,10 @@ function checkReport(dir, expected, current) {
   }
   assert.deepEqual(report.results, rows, "Reported results differ from the logs");
   results(expected, rows);
+  const file = join(dir, "requirements.tsv");
+  const sheet = spreadsheet(rows, current.revision);
+  if (create) writeFileSync(file, sheet, {flag: "wx"});
+  assert.equal(read(file), sheet, "Spreadsheet differs from checked results");
   console.log(rows.length, "linked Rust cases passed at", current.revision);
 }
 
@@ -144,12 +157,19 @@ function run() {
     report.results.push(...parseResults(test, out.stdout, expected));
     writeFileSync(join(dir, "run.json"), JSON.stringify(report, null, 2) + "\n");
   }
-  checkReport(dir, expected, context());
+  checkReport(dir, expected, context(), true);
 }
 
 function selfTest() {
   const registry = "case\trequirements\nlean\tL32\nrocq\tR27\n";
   const expected = index(registry);
+  const output = spreadsheet([{id:"example", parents:"L32,R27"}], "test").trimEnd().split("\n");
+  assert.equal(output.length, 271);
+  for (const line of output.slice(1)) {
+    const [id, , count, tests, revision, signOff] = line.split("\t");
+    const linked = ["L32", "R27"].includes(id);
+    assert.deepEqual([count, tests, revision, signOff], [linked ? "1" : "0", linked ? "example" : "", "test", "open"]);
+  }
   const valid = [...expected].map(([id, parents]) => ({id, parents, status:"ok"}));
   results(expected, valid);
   assert.throws(() => index(registry + "rocq\tR27\n"), /Bad case rocq/);

@@ -96,6 +96,32 @@ Restore the line to pass both checks. Compact signatures like `fn reserve(used: 
 | `is greater than` | `>` |
 | `is at least` | `>=` |
 
+## Find a helper and handle a failed payment
+
+Run `cargo run -- list lib/base.bean` to see the checked types, constructors, functions and laws, including imports. Each declaration gets one line. The index shows input and result types and marks functions with preconditions. Read the source for the full conditions and law statements. `list` does not run IO functions. Use `bean --version` to see the package version.
+
+[The payment example](examples/result_helpers.bean) imports [the library](lib/base.bean) with `import "../lib/base.bean"`. A `Result` contains either `ok(value)` or `err(error)`. Use `result_bind` when the next step can also fail. It skips that step on an error. Use `StateResult` to keep track of a balance as well.
+
+```sh
+cargo run -- run examples/result_helpers.bean 'run_two_charges(10, 4, 8)'
+cargo run -- verdict examples/result_helpers.bean
+```
+
+You start with 10. Paying 4 leaves 6. The second charge costs 8, so Bean returns `step_err(insufficient_budget, 6)`. The first payment still counts. A negative second charge also leaves 6 in the account.
+
+For a short diff, put each `|>` step two spaces past the starting value. The next function receives the previous result as its last argument.
+
+```bean
+    raw_price
+      |> result_from_maybe(missing_price)
+      |> result_bind(check_positive_price)
+      |> result_ensure(price => quantity is greater than 0, non_positive_amount)
+      |> result_map(price => price * quantity)
+      |> result_ensure(total => total is at most limit, over_limit)
+```
+
+Use [Receipt](examples/receipt_text.bean) to try `print` with Unicode text. A `#` inside a quoted message prints as written. Outside the quotes it starts a comment.
+
 ## Show how to split a bill
 
 Run `cargo run -- verdict --show-proof examples/split_bill.bean`. [The law](examples/split_bill.bean) asks for two positive payments that add up to the bill. The second payment must be at least as large as the first.
@@ -586,6 +612,40 @@ Run `cargo run -- check tests/targets/inbox.bean`. The [inbox](tests/targets/inb
 
 The range says which job numbers are allowed. The capacity says how many jobs fit. A full inbox blocks a push. An empty inbox blocks a pop. An out-of-range constant is an error. If a computed number falls outside the range, Bean disables the whole action for that state. Inside an `if`, these checks apply when the branch runs. Use `never deadlocks` to catch states where every action is blocked.
 
+## Count repeated items
+
+A set records whether you have an apple. A bag records how many apples you have. Run `cargo run -- check examples/fruit_bags.bean --coverage` to follow [a fruit delivery](examples/fruit_bags.bean) through six states.
+
+```bean
+  enum Fruit: apple, pear
+  bag basket of Fruit
+  set kinds of Fruit
+
+  rule add one
+    when size of basket < 2
+    add apple to basket
+
+  rule list kinds
+    copy basket into kinds
+
+  always copies of apple in basket <= 2
+```
+
+A bag starts empty. Declare an enum or an integer range like `bag coins of (1..5)`. The range limits the possible items. Use a guard to limit the total number of copies. An out-of-range constant is an error. A computed item outside the range blocks a bag update when its branch runs.
+
+| What you want | What to write |
+| --- | --- |
+| Remove one copy, stopping at zero | `remove apple from basket` |
+| Empty the bag | `clear basket` |
+| Test membership | `apple is in basket` |
+| Test that every count fits | `basket is a subbag of delivery` |
+| Add the counts | `combine basket and extras into delivery` |
+| Subtract counts, stopping at zero | `subtract basket from delivery into leftovers` |
+| Keep distinct items, or make one copy of each set member | `copy delivery into kinds` or `copy kinds into extras` |
+| Replace each apple and each pear with an apple | `map delivery into delivery using apple, apple` |
+
+List one destination per source item in declaration order. All updates in a rule read the state before that rule runs.
+
 ## Check every way a door can open
 
 Run `cargo run -- check examples/choices.bean --graph`. In [Door choices](examples/choices.bean), the door can start shut or open. When it is shut, the same action can either leave it shut or open it.
@@ -618,6 +678,23 @@ The DOT graph marks each start with `initial=true`. It includes every explicit s
 | Read the state as text | `s.snapshot()` | `s.Snapshot()` | `s.snapshot()` |
 
 Pass model parameters to the start functions in declaration order. Invalid parameters give an empty list. Disabled or unknown actions have no successors. The single-state `start` API remains available for models with one declared start. The single-result `step` API requires one branch per action name.
+
+### Check which rule can run next
+
+After the last rule, use `enabled(reset)` for a rule with no group bindings. It includes automatic guards, such as a queue having room. `enabled(choose, reset)` asks whether **some** outcome of `choose` lets `reset` run immediately afterwards. The check leaves the state unchanged.
+
+In a copy of [Door choices](examples/choices.bean), change `then door = open` to `then door = shut`. Run `bean check` on your copy. The claim fails after zero steps. Both alternatives now leave the door shut, so neither lets you reset it. Restore the line and check again.
+
+### Replay a sample
+
+```sh
+cargo run -- simulate examples/choices.bean --seed 42 --depth 10 --traces 4
+cargo run -- check examples/choices.bean --coverage --check-deadlock
+```
+
+Simulation chooses a starting state and one enabled branch at each step. The defaults are seed 0, depth 100 and one trace. Each trace uses the next seed. To replay a failure, use its printed seed with the same model, Bean build, parameters and depth, and set `--traces 1`. Repeat `--check-deadlock` if you used it.
+
+A sample can expose a safety violation. It cannot certify safety or progress. Use `check` for exhaustive exploration and temporal claims. Simulation counts visits to each branch. Exhaustive coverage counts explicit edges from reachable states. The bracketed number distinguishes branches with the same name. `--check-deadlock` adds a check for any state with no enabled action, even when the model allows a terminal state.
 
 ## Check progress over time
 
@@ -1176,6 +1253,12 @@ In [Shipping labels](examples/shipping_labels.bean), the order number is inside 
 cargo run -- emit bean examples/shipping_labels.bean > target/labels.bean &&
 cargo run -- replay examples/shipping_labels.bean target/labels.bean --search-budget 1
 ```
+
+### Prove a claim by following the alternatives
+
+Use `tautology` for constructive reasoning with `and`, `or`, `implies`, `True` and `False`. Write `paid implies False` for the negation of `paid`. Other propositions act as indivisible facts. Bean checks the steps it finds and saves them with `emit bean`. Search obeys `--search-budget` and `--timeout-ms`.
+
+[Follow a payment proof](docs/parity/trace.md) to see how to inspect a script, remove one payment method and find the missing case.
 
 ### Reuse proof steps
 

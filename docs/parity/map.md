@@ -58,22 +58,36 @@ Search for **T48**. Its job is to preserve more than one initial state, more tha
 3. Use a fixture with initial states `a` and `b`. From `a`, action `choose` can reach either `a` or `b`. Action `stay` reaches `a`. From `b`, action `reset` reaches `a`. Expect two roots and four explicit labeled transitions. Implicit temporal stuttering is separate.
 4. Remove `stay` from only one target. The set of reachable states and unlabeled edges stays the same. The comparison must fail and name the missing action and target.
 
-Run `TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.mjs`. The [comparison](../../tests/reference/compare_choices.mjs) uses `shut` for `a` and `open` for `b`. It tests the missing `stay` action in TypeScript. It also compares labeled TLC, Bean, Rust, Go and TypeScript graphs for the FIFO broker, two-phase commit and Raft. See the [witness counting and replay rules](../parity.md#tla-and-tlc).
+Run `TLA2TOOLS_JAR=/path/to/tla2tools.jar node tests/reference/compare_choices.mjs`. The [comparison](../../tests/reference/compare_choices.mjs) uses `shut` for `a` and `open` for `b`. It tests the missing `stay` action in TypeScript. It also compares labeled TLC, Bean, Rust, Go and TypeScript graphs for fruit bags, the FIFO broker, two-phase commit and Raft. See the [witness counting and replay rules](../parity.md#tla-and-tlc).
 
 ## What remains open
 
 | Question | Current answer | Required next evidence |
 | --- | --- | --- |
 | Does each requirement have a place in the map? | All 270 have an ID, a path to V07, a source and an example check. | Review the proposed dependencies and split combined behaviors into individual cases. |
-| Which have local starting points? | 123 have a related test or example. 147 have no recorded pointer. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
-| Which upstream files have a candidate? | 32,798 paths match a file or directory reference. 8,467 are unassigned. | Review all 41,265 paths. A directory match gives a place to start. It never certifies a declaration or test. |
+| Which have local starting points? | 176 have a related test, example or check. 94 have no recorded pointer. | Check what each test actually exercises. Find or add a comparison for every remaining case. |
+| Which upstream files have a candidate? | 37,626 paths match a file or directory reference. 3,639 are unassigned. | Review all 41,265 paths. A directory match gives a place to start. It never certifies a declaration or test. |
 | Who signs off? | A07 is open. No individual assignments are assumed. | Record a named implementer and independent reviewer, versions, budget, inputs, commands and evidence per case. |
 
 For each behavior record separate cases for syntax, meaning, proof checking, automatic discovery, live execution, replay and generated targets where applicable. Publish the evidence for each case. Record an upstream justification for any mode that cannot apply. A known-answer timeout, unsupported feature, missing device or unreviewed assumption keeps its case open.
 
+The directory links include Lean's stage 0 bootstrap sources under A05, Toolbox icons under T45, and documentation tools under R41. A04 still needs to distinguish executable behavior from generated copies and assets.
+
+## Compare two upstream versions
+
+Keep the original inventory and generate a candidate in a different file. Run the following from the repository root.
+
+```sh
+node docs/parity/changes.mjs target/parity-inventory/files.tsv target/candidate.tsv > target/changes.tsv
+```
+
+The [comparison](changes.mjs) checks file paths and Git blob IDs. Identical content at the same path passes even if the repository revision changed. A change returns exit code 1. The table shows added, removed and modified paths with their direct IDs. A move appears as a removal and an addition. Unclassified files go to A04. The terminal lists the IDs to reopen, including downstream requirements. This command leaves the reviewed inventory and sign-off unchanged. Review those IDs before accepting a new inventory digest. Run `node docs/parity/changes.mjs test` to check the comparison on small fixtures.
+
 ## Record linked Rust tests
 
 On Linux with rustup, Node and GNU time, run `node tests/evidence.mjs run` from a clean checkout. Use `node tests/evidence.mjs check target/evidence/run-XXXXXX` with the printed directory to recheck the result. Each run creates a new directory. Its `run.json` records the commit, source tree, registry and tool hashes, machine, commands, test outcomes, exit codes, log hashes, elapsed time and peak memory per test binary. The checker compares the report to the logs and current revision. These local hashes detect mismatches. They do not authenticate the machine or reviewer.
+
+Open `requirements.tsv` beside `run.json` in a spreadsheet. Each of the 270 rows shows the revision, the linked Rust tests that passed, the example check and the test or example pointers. Filter for an empty `bean_leads` cell to see the remaining gaps. A test can exercise more than one requirement. A passing test leaves `sign_off` open. The `check` command rebuilds the table from the checked results and rejects a changed spreadsheet.
 
 The [registry](rust-cases.tsv) expands Rust test pointers from [links.tsv](links.tsv). A file pointer links every test in the file to the same parent requirements. A named pointer selects one case. A link indicates related behavior only. Every registered test must pass exactly once. Run `node tests/evidence.mjs test` to exercise missing, duplicate, skipped and changed results. Use `node tests/evidence.mjs list > target/proposed.tsv` and `diff -u docs/parity/rust-cases.tsv target/proposed.tsv` to review additions or removals. The comparison suite rejects unreviewed changes to that list.
 
