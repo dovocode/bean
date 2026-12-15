@@ -1,0 +1,49 @@
+theory Money Coercions
+
+  # 'coercion FUNCTION' lets 'TERM converted to TYPE' call that function,
+  # from that line until 'remove coercion FUNCTION'. Bean follows the one
+  # chain of declared coercions to TYPE and writes out its calls before it
+  # checks anything. Run 'bean emit bean' to see them.
+
+  data Cents : Type
+    of (amount : Nat) : Cents
+
+  data Price : Type
+    net (cents : Cents) : Price
+
+  function cents_of_number
+    takes n: Nat
+    returns Cents
+    Cents.of n
+
+  function price_of_cents
+    takes c: Cents
+    returns Price
+    Price.net c
+
+  coercion cents_of_number
+  coercion price_of_cents
+
+  # A number reaches Price through Cents.
+  law a_number_is_a_price
+    then (5 converted to Price) is Price.net (Cents.of 5)
+    by definition
+
+  law any_number_is_a_price
+    for any n: Nat
+    then (n converted to Price) is price_of_cents (cents_of_number n)
+    by definition
+
+  # Say the starting type when Bean cannot read it from the text.
+  law a_sum_is_a_price
+    for any n: Nat
+    then ((n + 1) converted from Nat to Price) is price_of_cents ((n + 1) converted from Nat to Cents)
+    by definition
+
+  remove coercion price_of_cents
+
+  # Only the first half of the chain is left.
+  law cents_still_convert
+    for any n: Nat
+    then (n converted to Cents) is Cents.of n
+    by definition

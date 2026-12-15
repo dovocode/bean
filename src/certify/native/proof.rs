@@ -2,6 +2,7 @@ mod build;
 mod combinations;
 mod dependent_equality;
 mod higher_order;
+mod instances;
 mod plugin;
 mod search;
 mod smtlib;
@@ -261,6 +262,9 @@ impl Checker {
                     .map_err(|e| e.context(|why| format!("line {} (ask {id}): {why}", line.number)))?;
             } else if s == "prove automatically" {
                 self.automatic(g, line)?;
+            } else if let Some(declared) = s.strip_prefix(crate::certify::tactics::FIND_INSTANCE) {
+                let declared = declared.strip_prefix(" among").unwrap_or(declared);
+                self.find_instance(g, line, declared)?;
             } else if s == "tautology" {
                 self.tautology(g, line)?;
             } else if let Some(inputs) = s.strip_prefix(crate::certify::tactics::COMBINATIONS) {

@@ -1,6 +1,8 @@
 //! Native verification and optional proof source exporters.
+mod coercion;
 mod integer;
 mod native;
+mod notation;
 mod population;
 mod rocq;
 mod signals;
@@ -648,7 +650,7 @@ pub fn portable(source: &str, saved: Option<&str>, options: &TheoryOptions) -> R
     let body = input.collect::<Vec<_>>();
     for line in &body {
         if line.text == "search" || tactics::needs_expansion(line.text)
-            || ["using ", "import ", "tactic ", "helper "]
+            || ["using ", "import ", "tactic ", "helper ", "instance ", "remove instance ", "notation ", "remove notation ", "coercion ", "remove coercion "]
                 .iter()
                 .any(|p| line.text.starts_with(p))
         {

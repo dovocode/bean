@@ -1,0 +1,45 @@
+theory Readable Budgets
+
+  # 'notation NAME PARAMETERS means EXPRESSION' gives an expression a name
+  # from that line until 'remove notation NAME'. Bean rewrites every use to
+  # the plain expression before it checks anything. Run 'bean emit bean' to
+  # see the rewritten laws. Put a longer argument in parentheses.
+
+  function doubled
+    takes n: Nat
+    returns Nat
+    n + n
+
+  notation within limit spent means spent is at most limit
+  notation affordable price means within 100 price
+  notation spare limit spent means there is rest: Nat, spent + rest is limit
+
+  law small_orders_are_affordable
+    for any price: Nat
+    given cheap: within 40 price
+    then affordable (price + 60)
+    arithmetic
+
+  law a_limit_leaves_room
+    for any spent: Nat
+    given fits: within 10 spent
+    then spare 10 spent
+    choose 10 - spent
+    arithmetic
+
+  # A notation can use functions declared above it.
+  notation twice_within limit n means within limit (doubled n)
+
+  law doubling_five_fits
+    then twice_within 10 5
+    unfold doubled
+    arithmetic
+
+  remove notation affordable
+
+  # After removal the name is free again.
+  law affordable
+    for any price: Nat
+    given cheap: within 100 price
+    then within 200 price
+    arithmetic

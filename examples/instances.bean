@@ -1,0 +1,81 @@
+theory Shipping Instances
+
+  # 'instance LAW' lets 'find instance' use a proved law from that line on.
+  # 'find instance' tries the facts of the current law first, newest first.
+  # Then it tries declared instances, highest priority first. The default
+  # priority is 1000. Run 'bean emit bean' to see the steps it found.
+
+  data Crate (T : Type) : Type
+    wrap (item : T) : Crate T
+
+  proposition Sortable : Type -> Prop
+    by_number : Sortable Nat
+    by_crate (T : Type) (inner : Sortable T) : Sortable (Crate T)
+
+  proposition Weighed : Type -> Prop
+    on_scale : Weighed Nat
+
+  proposition Shippable : Type -> Prop
+    by_weight (T : Type) (weight : Weighed T) : Shippable T
+    by_sorting (T : Type) (order : Sortable T) : Shippable T
+
+  law numbers_sort
+    then Sortable Nat
+    use Sortable.by_number
+
+  law crates_sort
+    for any T: Type
+    given inner: Sortable T
+    then Sortable (Crate T)
+    use Sortable.by_crate T inner
+
+  law numbers_weigh
+    then Weighed Nat
+    use Weighed.on_scale
+
+  law ship_by_weight
+    for any T: Type
+    given weight: Weighed T
+    then Shippable T
+    use Shippable.by_weight T weight
+
+  law ship_by_sorting
+    for any T: Type
+    given order: Sortable T
+    then Shippable T
+    use Shippable.by_sorting T order
+
+  instance numbers_sort
+  instance crates_sort
+  instance numbers_weigh
+  instance ship_by_sorting
+  instance ship_by_weight priority 2000
+
+  # Each premise of an instance is resolved the same way.
+  law nested_crates_sort
+    then Sortable (Crate (Crate Nat))
+    find instance
+
+  # Both routes work for numbers. The higher priority wins.
+  law numbers_ship
+    then Shippable Nat
+    find instance
+
+  # No crate is weighed, so the search returns to the sorting route.
+  law crates_ship
+    then Shippable (Crate Nat)
+    find instance
+
+  # A fact of the current law is an instance for that law only.
+  law sorted_items_ship_in_crates
+    for any Item: Type
+    given order: Sortable Item
+    then Shippable (Crate Item)
+    find instance
+
+  remove instance crates_sort
+
+  # A removed instance can still be named for one step.
+  law crates_ship_when_named
+    then Shippable (Crate Nat)
+    find instance using crates_sort

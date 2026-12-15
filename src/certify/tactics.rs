@@ -5,9 +5,48 @@ use std::collections::BTreeMap;
 
 pub(super) const COMBINATIONS: &str = "check every combination of ";
 
+pub(super) const FIND_INSTANCE: &str = "find instance";
+const DEFAULT_PRIORITY: u32 = 1000;
+
+struct Instance<'a> {
+    law: &'a str,
+    priority: u32,
+}
+
+// Resolution reads only this list, so a law sees exactly the instances
+// declared above it. Names after 'using' are tried before declared ones.
+fn scoped_instances(
+    step: &str,
+    line: usize,
+    instances: &[Instance<'_>],
+    laws: &[&str],
+) -> Result<String, String> {
+    let named = match step.strip_prefix(FIND_INSTANCE) {
+        Some("") => "",
+        Some(rest) => rest.strip_prefix(" using ").ok_or_else(|| {
+            format!("line {line}: expected 'find instance' or 'find instance using LAWS'")
+        })?,
+        None => return Ok(step.into()),
+    };
+    let mut candidates = vec![];
+    for law in named.split_whitespace() {
+        // A tactic parameter is checked when the tactic is used.
+        if !law.starts_with('$') && !laws.contains(&law) {
+            return Err(format!("line {line}: 'find instance using' needs an earlier law, not '{law}'"));
+        }
+        candidates.push(law);
+    }
+    // Stable sort: among equal priorities the newest declaration comes first.
+    let mut declared: Vec<_> = instances.iter().rev().collect();
+    declared.sort_by_key(|instance| std::cmp::Reverse(instance.priority));
+    candidates.extend(declared.iter().map(|instance| instance.law));
+    Ok(format!("{FIND_INSTANCE} among {}", candidates.join(" ")).trim_end().into())
+}
+
 pub(super) fn needs_expansion(step: &str) -> bool {
     matches!(step, "prove automatically" | "tautology")
         || step.starts_with(COMBINATIONS)
+        || step.starts_with(FIND_INSTANCE)
         || step.starts_with("ask ")
 }
 
@@ -59,6 +98,11 @@ pub(super) fn expand(lines: &[Line<'_>]) -> Result<Script, String> {
     let mut script = Script(Vec::new());
     let mut remaining = lines;
     let mut budget = 100_000usize;
+    let mut instances = Vec::<Instance<'_>>::new();
+    let mut notations = super::notation::Notations::default();
+    let mut declared = Vec::<&str>::new();
+    let mut coercions = super::coercion::Coercions::default();
+    let mut laws = Vec::<&str>::new();
     while let Some((header, tail)) = remaining.split_first() {
         let end = tail
             .iter()
@@ -68,7 +112,77 @@ pub(super) fn expand(lines: &[Line<'_>]) -> Result<Script, String> {
         remaining = next;
         let declaration = header.after(2, "")?;
         let mut definition = None;
-        if let Some(signature) = declaration.strip_prefix("tactic ") {
+        let rewritten = declaration.starts_with("law ") || declaration.starts_with("function ");
+        // Names bound anywhere in this declaration. Notation must not capture them.
+        let mut local: Vec<String> = body
+            .iter()
+            .flat_map(|line| super::notation::local_names(line.text))
+            .map(String::from)
+            .collect();
+        let typed = super::coercion::Coercions::locals(body);
+        if let Some(name) = declaration.strip_prefix("remove coercion ") {
+            coercions.remove(name, header.number)?;
+            continue;
+        } else if let Some(name) = declaration.strip_prefix("coercion ") {
+            if !body.is_empty() {
+                return Err(format!("line {}: a coercion takes one line", header.number));
+            }
+            coercions.declare(name, header.number)?;
+            continue;
+        } else if let Some(name) = declaration.strip_prefix("function ") {
+            coercions.record_function(name, body);
+        }
+        if let Some(text) = declaration.strip_prefix("notation ") {
+            if !body.is_empty() {
+                return Err(format!("line {}: a notation takes one line", header.number));
+            }
+            notations.declare(text, header.number, &declared)?;
+            continue;
+        } else if let Some(name) = declaration.strip_prefix("remove notation ") {
+            notations.remove(name, header.number)?;
+            continue;
+        }
+        if let Some(name) = declaration.split_whitespace().nth(1) {
+            if notations.active(name) {
+                return Err(format!(
+                    "line {}: '{name}' is a notation. Remove the notation or choose another name",
+                    header.number
+                ));
+            }
+            declared.push(name);
+        }
+        if let Some(law) = declaration.strip_prefix("remove instance ") {
+            let before = instances.len();
+            instances.retain(|instance| instance.law != law);
+            if instances.len() == before || !body.is_empty() {
+                return Err(format!(
+                    "line {}: 'remove instance' needs the name of a declared instance",
+                    header.number
+                ));
+            }
+            continue;
+        } else if let Some(text) = declaration.strip_prefix("instance ") {
+            let (law, priority) = match text.split_once(" priority ") {
+                Some((law, priority)) => (
+                    law,
+                    priority.parse().map_err(|_| {
+                        format!("line {}: expected a priority from 0 to {}", header.number, u32::MAX)
+                    })?,
+                ),
+                None => (text, DEFAULT_PRIORITY),
+            };
+            if !laws.contains(&law) || !body.is_empty() {
+                return Err(format!(
+                    "line {}: 'instance' needs the name of an earlier law, then optionally 'priority NUMBER'",
+                    header.number
+                ));
+            }
+            if instances.iter().any(|instance| instance.law == law) {
+                return Err(format!("line {}: '{law}' is already an instance", header.number));
+            }
+            instances.push(Instance { law, priority });
+            continue;
+        } else if let Some(signature) = declaration.strip_prefix("tactic ") {
             let mut names = signature.split_whitespace();
             let id = names.next().ok_or("missing tactic name")?;
             identifier(id)?;
@@ -105,7 +219,13 @@ pub(super) fn expand(lines: &[Line<'_>]) -> Result<Script, String> {
                 proof = declaration.starts_with("law ")
                     && line.indent == 4
                     && line.text.starts_with("then ");
-                script.0.push((line.number, line.indent, line.text.into()));
+                let text = if rewritten {
+                    let text = notations.expand(line.text, line.number, &local)?;
+                    coercions.expand(&text, line.number, &typed)?
+                } else {
+                    line.text.into()
+                };
+                script.0.push((line.number, line.indent, text));
                 continue;
             }
             if line.indent < 4 {
@@ -114,9 +234,15 @@ pub(super) fn expand(lines: &[Line<'_>]) -> Result<Script, String> {
             let defining = definition.is_some();
             let mut push = |indent: usize, text: String| -> Result<(), String> {
                 if let Some((_, tactic)) = &mut definition {
+                    scoped_instances(&text, line.number, &instances, &laws)?;
                     substitute(&text, &tactic.parameters, &tactic.parameters)?;
                     tactic.steps.push((indent - 4, text));
                 } else {
+                    let text = scoped_instances(&text, line.number, &instances, &laws)?;
+                    // A tactic can bind names that the law's own lines do not show.
+                    local.extend(super::notation::local_names(&text).into_iter().map(String::from));
+                    let text = notations.expand(&text, line.number, &local)?;
+                    let text = coercions.expand(&text, line.number, &typed)?;
                     script.0.push((line.number, indent, text));
                 }
                 Ok(())
@@ -162,6 +288,10 @@ pub(super) fn expand(lines: &[Line<'_>]) -> Result<Script, String> {
         }
         if let Some((id, tactic)) = definition {
             library.insert(id, tactic);
+        }
+        // A law is usable as an instance only after its own proof.
+        if let Some(law) = declaration.strip_prefix("law ") {
+            laws.push(law);
         }
     }
     Ok(script)
