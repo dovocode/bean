@@ -1,7 +1,7 @@
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Condvar, Mutex};
+use std::sync::{mpsc, Arc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -36,48 +36,38 @@ pub(crate) fn resolve_loopback_host(host: &str) -> Result<String, String> {
     Err(format!("'{clean}' did not resolve to a loopback IP"))
 }
 
-#[derive(Clone)]
+// A script schedules cancellation before starting the race. Keep the
+// earliest deadline so thread scheduling cannot reverse the two timers.
 pub(crate) struct CancelToken {
-    inner: Arc<(Mutex<bool>, Condvar)>,
+    at: Option<Instant>,
 }
 
 impl CancelToken {
     pub(crate) fn new() -> Self {
-        Self {
-            inner: Arc::new((Mutex::new(false), Condvar::new())),
+        Self { at: None }
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.cancel_after(0);
+    }
+
+    pub(crate) fn cancel_after(&mut self, delay_ms: u64) {
+        let next = Instant::now() + Duration::from_millis(delay_ms);
+        self.at = Some(self.at.map_or(next, |old| old.min(next)));
+    }
+
+    fn deadline(&self, timeout: Duration) -> (Instant, bool) {
+        let end = Instant::now() + timeout;
+        match self.at {
+            Some(at) if at <= end => (at, true),
+            _ => (end, false),
         }
-    }
-
-    pub(crate) fn cancel(&self) {
-        let (lock, cv) = &*self.inner;
-        let mut cancelled = lock.lock().unwrap_or_else(|e| e.into_inner());
-        *cancelled = true;
-        cv.notify_all();
-    }
-
-    pub(crate) fn is_cancelled(&self) -> bool {
-        let (lock, _) = &*self.inner;
-        *lock.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    pub(crate) fn cancel_after(&self, delay_ms: u64) {
-        let clone = self.clone();
-        thread::spawn(move || {
-            thread::sleep(Duration::from_millis(delay_ms));
-            clone.cancel();
-        });
     }
 
     pub(crate) fn wait_until_cancelled(&self, timeout: Duration) -> bool {
-        let (lock, cv) = &*self.inner;
-        let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-        if *guard {
-            return true;
-        }
-        let (guard, _) = cv
-            .wait_timeout_while(guard, timeout, |cancelled| !*cancelled)
-            .unwrap_or_else(|e| e.into_inner());
-        *guard
+        let (end, cancelled) = self.deadline(timeout);
+        thread::sleep(end.saturating_duration_since(Instant::now()));
+        cancelled
     }
 }
 
@@ -188,11 +178,6 @@ impl Drop for LocalHttpServer {
     }
 }
 
-enum RaceEvent {
-    Cancelled,
-    Http(Result<(i64, String), String>),
-}
-
 pub(crate) fn race_http_get(
     addr: SocketAddr,
     path: &str,
@@ -207,34 +192,32 @@ pub(crate) fn race_http_get(
     if !path.starts_with('/') || path.contains('\r') || path.contains('\n') {
         return Err(format!("invalid local HTTP request path '{path}'"));
     }
-    if token.is_cancelled() {
-        return Ok(("cancelled".to_string(), 0, String::new()));
-    }
-
-    let (tx, rx) = mpsc::channel();
     let timeout = Duration::from_millis(timeout_ms);
-
-    let tx_cancel = tx.clone();
-    let cancel_watch = token.clone();
-    thread::spawn(move || {
-        if cancel_watch.wait_until_cancelled(timeout + Duration::from_millis(50)) {
-            let _ = tx_cancel.send(RaceEvent::Cancelled);
-        }
-    });
-
+    let (end, cancelled) = token.deadline(timeout);
+    let expired = || {
+        Ok((
+            (if cancelled { "cancelled" } else { "timed_out" }).into(),
+            0,
+            String::new(),
+        ))
+    };
+    if Instant::now() >= end {
+        return expired();
+    }
+    let (tx, rx) = mpsc::channel();
     let path_owned = path.to_string();
     thread::spawn(move || {
-        let res = perform_loopback_http_get(addr, &path_owned, timeout + Duration::from_millis(50));
-        let _ = tx.send(RaceEvent::Http(res));
+        let result = perform_loopback_http_get(addr, &path_owned, timeout);
+        let _ = tx.send((Instant::now(), result));
     });
-
-    match rx.recv_timeout(timeout) {
-        Ok(RaceEvent::Cancelled) => Ok(("cancelled".to_string(), 0, String::new())),
-        Ok(RaceEvent::Http(Ok((status, body)))) => Ok(("completed".to_string(), status, body)),
-        Ok(RaceEvent::Http(Err(err))) => Err(err),
-        Err(mpsc::RecvTimeoutError::Timeout) => Ok(("timed_out".to_string(), 0, String::new())),
+    // macOS may wake the receiver after both the deadline and an OS socket
+    // timeout. Decide using the completion time recorded by the worker.
+    match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+        Ok((finished, _)) if finished >= end => expired(),
+        Ok((_, result)) => result.map(|(status, body)| ("completed".into(), status, body)),
+        Err(mpsc::RecvTimeoutError::Timeout) => expired(),
         Err(mpsc::RecvTimeoutError::Disconnected) => {
-            Err("HTTP race worker disconnected unexpectedly".to_string())
+            Err("HTTP race worker disconnected unexpectedly".into())
         }
     }
 }

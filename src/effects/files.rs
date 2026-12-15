@@ -1,10 +1,9 @@
-use std::collections::HashSet;
-use std::ffi::OsString;
+use std::collections::HashMap;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 #[cfg(not(unix))]
 use std::io::SeekFrom;
 use std::io::{ErrorKind, Read, Seek, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -19,7 +18,7 @@ static NEXT_SANDBOX: AtomicUsize = AtomicUsize::new(0);
 
 pub(crate) struct TempSandbox {
     dir: PathBuf,
-    created: HashSet<PathBuf>,
+    created: HashMap<Vec<u8>, PathBuf>,
 }
 
 impl TempSandbox {
@@ -45,7 +44,7 @@ impl TempSandbox {
                 Ok(()) => {
                     return Ok(Self {
                         dir,
-                        created: HashSet::new(),
+                        created: HashMap::new(),
                     });
                 }
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
@@ -57,55 +56,21 @@ impl TempSandbox {
         Err("failed to create an exclusive effects temp sandbox after repeated collisions".into())
     }
 
-    pub(crate) fn register_created(&mut self, path: PathBuf) {
-        self.created.insert(path);
-    }
-
-    pub(crate) fn is_script_created(&self, path: &Path) -> bool {
-        self.created.contains(path)
-    }
-
-    pub(crate) fn resolve_temp_name(&self, name: &str) -> Result<PathBuf, String> {
-        if name.is_empty()
-            || name == "."
-            || name == ".."
-            || name.contains('/')
-            || name.contains('\\')
-            || name.contains(':')
-            || name.contains('\0')
-        {
-            return Err(format!(
-                "unsafe temp filename '{name}': must be a single relative filename without separators, ':', or '..'"
-            ));
-        }
-        Ok(self.dir.join(name))
-    }
-
-    pub(crate) fn resolve_temp_bytes(&self, raw: &[u8]) -> Result<PathBuf, String> {
+    // Keep byte names as keys. APFS rejects names such as b"bad\xff"
+    // and may fold two distinct names into one physical file.
+    fn name(spec: &PathSpec) -> Result<&[u8], String> {
+        let (raw, kind) = match spec {
+            PathSpec::TempText(name) => (name.as_bytes(), "temp"),
+            PathSpec::TempBytes(raw) => (raw.as_slice(), "raw byte"),
+        };
         if raw.is_empty()
             || raw == b"."
             || raw == b".."
-            || raw
-                .iter()
-                .any(|&b| b == 0 || b == b'/' || b == b'\\' || b == b':')
+            || raw.iter().any(|&b| matches!(b, 0 | b'/' | b'\\' | b':'))
         {
-            return Err(
-                "unsafe raw byte filename: must be non-empty and cannot contain NUL, '/', '\\', ':', or '..'"
-                    .to_string(),
-            );
+            return Err(format!("unsafe {kind} filename: use a single relative name without separators, NUL, ':' or '..'"));
         }
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStringExt;
-            let os = OsString::from_vec(raw.to_vec());
-            Ok(self.dir.join(os))
-        }
-        #[cfg(not(unix))]
-        {
-            let text = std::str::from_utf8(raw)
-                .map_err(|_| "non-UTF-8 byte filenames are only supported on Unix".to_string())?;
-            Ok(self.dir.join(text))
-        }
+        Ok(raw)
     }
 }
 
@@ -123,14 +88,18 @@ pub(crate) struct FileHandle {
 
 impl FileHandle {
     pub(crate) fn create_temp(sandbox: &mut TempSandbox, spec: &PathSpec) -> Result<Self, String> {
-        let path = resolve_temp_only(sandbox, spec)?;
+        let key = TempSandbox::name(spec)?;
+        if sandbox.created.contains_key(key) {
+            return Err("cannot create temp file: this name is already in use".into());
+        }
+        let path = sandbox.dir.join(sandbox.created.len().to_string());
         let file = OpenOptions::new()
             .read(true)
             .write(true)
             .create_new(true)
             .open(&path)
             .map_err(|e| format!("cannot create temp file (non-destructive create_new): {e}"))?;
-        sandbox.register_created(path);
+        sandbox.created.insert(key.to_vec(), path);
         Ok(Self {
             file: Some(file),
             readable: true,
@@ -139,10 +108,10 @@ impl FileHandle {
     }
 
     pub(crate) fn open_read(sandbox: &TempSandbox, spec: &PathSpec) -> Result<Self, String> {
-        let path = resolve_temp_only(sandbox, spec)?;
-        if !sandbox.is_script_created(&path) {
-            return Err("cannot read a file not created by this script".to_string());
-        }
+        let path = sandbox
+            .created
+            .get(TempSandbox::name(spec)?)
+            .ok_or("cannot read a file not created by this script")?;
         let file = File::open(&path).map_err(|e| format!("cannot open file for reading: {e}"))?;
         Ok(Self {
             file: Some(file),
@@ -152,10 +121,10 @@ impl FileHandle {
     }
 
     pub(crate) fn open_append(sandbox: &TempSandbox, spec: &PathSpec) -> Result<Self, String> {
-        let path = resolve_temp_only(sandbox, spec)?;
-        if !sandbox.is_script_created(&path) {
-            return Err("cannot append to a file not created by this script".to_string());
-        }
+        let path = sandbox
+            .created
+            .get(TempSandbox::name(spec)?)
+            .ok_or("cannot append to a file not created by this script")?;
         let file = OpenOptions::new()
             .append(true)
             .open(&path)
@@ -339,13 +308,6 @@ impl FileHandle {
             return Err(format!("handle '{name}' is already closed"));
         }
         Ok(())
-    }
-}
-
-fn resolve_temp_only(sandbox: &TempSandbox, spec: &PathSpec) -> Result<PathBuf, String> {
-    match spec {
-        PathSpec::TempText(name) => sandbox.resolve_temp_name(name),
-        PathSpec::TempBytes(bytes) => sandbox.resolve_temp_bytes(bytes),
     }
 }
 

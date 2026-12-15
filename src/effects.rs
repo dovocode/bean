@@ -330,7 +330,7 @@ impl<'a> Runtime<'a> {
                 check_timeout_ms("HTTP timeout", *timeout_ms)?;
                 let addr = self.local_http_addr(server)?;
                 let tok = self.cancel_token(token)?;
-                let (outcome, status, body) = race_http_get(addr, path, &tok, *timeout_ms)?;
+                let (outcome, status, body) = race_http_get(addr, path, tok, *timeout_ms)?;
                 self.vars.insert(outcome_out.clone(), Value::Text(outcome));
                 self.vars.insert(status_out.clone(), Value::Int(status));
                 self.vars.insert(body_out.clone(), Value::Text(body));
@@ -470,9 +470,9 @@ impl<'a> Runtime<'a> {
         }
     }
 
-    fn cancel_token(&self, name: &str) -> Result<CancelToken, String> {
-        match self.handles.get(name) {
-            Some(Handle::Cancel(t)) => Ok(t.clone()),
+    fn cancel_token(&mut self, name: &str) -> Result<&mut CancelToken, String> {
+        match self.handles.get_mut(name) {
+            Some(Handle::Cancel(t)) => Ok(t),
             Some(_) => Err(format!("handle '{name}' is not a cancel token")),
             None => Err(format!("unknown handle '{name}'")),
         }

@@ -163,7 +163,6 @@ effects Offset Overflow
         "{overflow_offset_err}"
     );
 
-    #[cfg(unix)]
     {
         let out = run_script(
             "raw-bytes",
@@ -453,4 +452,46 @@ fn failure_checks_require_a_specific_error_and_cannot_recurse() {
         let error = run_script("nested", &format!("effects Bad\n  {step}")).unwrap_err();
         assert!(error.contains("one expected error"), "{error}");
     }
+}
+
+#[test]
+fn byte_names_share_text_aliases_without_colliding_or_losing_bytes() {
+    run_script(
+        "aliases",
+        r#"
+effects Names
+  create temp file first named bytes "ff"
+  create temp file second named bytes "fe"
+  create temp file text named "0"
+  expect failure "cannot create temp file" on create temp file same named bytes "30"
+  write first text "one"
+  write second text "two"
+  close first
+  close second
+  open file reader for reading temp bytes "ff"
+  read 3 bytes from reader into got
+  expect got is "one"
+"#,
+    )
+    .unwrap();
+}
+
+#[test]
+fn cancellation_and_timeouts_keep_the_earliest_deadline() {
+    run_script(
+        "deadlines",
+        r#"
+effects Deadlines
+  start local http server server status 200 delay 50 ms body "late"
+  new cancel token token
+  race http get server path "/" with cancel token timeout 0 ms into first status s body b
+  expect first is "timed_out"
+  cancel token after 0 ms
+  cancel token after 1000 ms
+  race http get server path "/" with cancel token timeout 500 ms into second status s body b
+  expect second is "cancelled"
+  stop server
+"#,
+    )
+    .unwrap();
 }
