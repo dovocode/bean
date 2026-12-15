@@ -1,0 +1,20 @@
+model Two writers
+  total = 0
+  first saw = -1
+  second saw = -1
+
+  process first:
+    step add
+      must run eventually
+      set first saw to total
+      increase total by 1
+
+  process second:
+    step add
+      must run eventually
+      set second saw to total
+      increase total by 1
+
+  always total <= 2
+  whenever first finished and second finished, total is 2 and first saw + second saw is 1
+  eventually first finished and second finished

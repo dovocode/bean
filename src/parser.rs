@@ -1,5 +1,6 @@
 mod bags;
 mod enabled;
+mod process;
 use std::collections::{HashMap, HashSet};
 
 use crate::model::{
@@ -85,6 +86,9 @@ struct QueueDef {
 }
 
 struct ParseCtx {
+    process_rules: HashMap<String, usize>,
+    process_writes: HashMap<String, HashSet<usize>>,
+    process_assertions: HashMap<usize, String>,
     // Populate only after the last rule so a later alternative cannot change an earlier query.
     rules: Vec<Action>,
     rule_names: HashSet<String>,
@@ -109,6 +113,9 @@ struct ParseCtx {
 impl ParseCtx {
     fn new() -> Self {
         Self {
+            process_rules: HashMap::new(),
+            process_writes: HashMap::new(),
+            process_assertions: HashMap::new(),
             rules: Vec::new(),
             rule_names: HashSet::new(),
             enums: Vec::new(),
@@ -527,11 +534,12 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
         raw_entries.push((line_no, indent, content));
     }
 
-    let last_rule = raw_entries.iter().rev().find(|(_, indent, text)| {
+    let raw_entries = process::expand(raw_entries, &mut ctx)?;
+    let last_rule = raw_entries.iter().rposition(|(_, indent, text)| {
         *indent == 2 && (strip_action_header(text).is_some() || text.starts_with("or rule "))
-    }).map(|(line, _, _)| *line);
+    });
 
-    for (line_no, indent, content_str) in raw_entries {
+    for (index, (line_no, indent, content_str)) in raw_entries.into_iter().enumerate() {
         let content = content_str.as_str();
         match indent {
             0 => {
@@ -556,7 +564,7 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                     finalize_group(g, &ctx)?;
                 }
                 if let Some(act) = current_action.take() {
-                    let last = Some(act.line_no) == last_rule;
+                    let last = last_rule.is_some_and(|last| index > last);
                     finalize_action(act, &ctx, &mut actions, &mut action_names)?;
                     if last {
                         ctx.rules = std::mem::take(&mut actions);
@@ -574,6 +582,9 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                     section = Section::Body;
                     let (name, binders) = parse_action_header(rest, line_no, &ctx)?;
                     if alternate_rule.is_some() {
+                        if ctx.process_rules.get(&name).is_some_and(|&step| step != line_no) {
+                            return Err(format!("line {line_no}: add choices inside process step '{name}'"));
+                        }
                         if !binders.is_empty() || !action_names.contains(&name) {
                             return Err(format!("line {line_no}: 'or rule' needs an earlier rule named '{name}' without group bindings"));
                         }
@@ -602,7 +613,10 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                     });
                 } else if let Some(rest) = strip_keyword_prefix(content, "always") {
                     section = Section::Body;
-                    let parsed = parse_always_claim(rest, line_no, &ctx)?;
+                    let mut parsed = parse_always_claim(rest, line_no, &ctx)?;
+                    if let Some(label) = ctx.process_assertions.get(&line_no) {
+                        for claim in &mut parsed { claim.label.clone_from(label); }
+                    }
                     claims.extend(parsed);
                 } else if let Some(rest) = strip_keyword_prefix(content, "repeatedly") {
                     section = Section::Body;
@@ -2310,6 +2324,9 @@ fn resolve_target_field(
     }
 
     let field_name = validate_name_tokens(&words, line_no, "field name", true)?;
+    if ctx.process_writes.get(&field_name).is_some_and(|lines| !lines.contains(&line_no)) {
+        return Err(format!("line {line_no}: use a jump to change process position '{field_name}'"));
+    }
     match ctx.symbols.get(&field_name) {
         Some(&Symbol::Field(idx, ty)) => {
             if ctx.sets.iter().any(|set| set.fields.contains(&idx)) {

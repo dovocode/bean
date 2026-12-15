@@ -1,0 +1,36 @@
+model Closing a full channel
+  queue inbox of (1..2) max 1
+  closed = 0
+  returned = 0
+  received = 0
+  deliveries = 0
+
+  process sender:
+    step send
+      must run eventually
+      push 1 to inbox
+    step close
+      must run eventually
+      set closed to 1
+    step retry
+      must run eventually
+      if closed is 1
+        set returned to 2
+      if closed is 0
+        push 2 to inbox
+
+  process reader:
+    step drain
+      must run eventually
+      await closed is 1
+      set received to front of inbox
+      pop inbox
+      increase deliveries by 1
+    step check end
+      must run eventually
+      assert inbox is empty
+
+  always deliveries <= 1
+  whenever reader finished, received is 1 and deliveries is 1
+  whenever sender finished, returned is 2
+  eventually sender finished and reader finished

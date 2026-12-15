@@ -1,0 +1,23 @@
+model Checkout desk
+  waiting = 1
+  paid = 0
+
+  process customer:
+    step pay
+      await waiting is 1
+      set paid to 1
+    step leave
+      set waiting to 0
+
+  process cashier:
+    step check payment
+      await paid is 1
+      assert waiting is 0 or waiting is 1
+      go to email or print
+    step email
+      finish
+    step print
+      skip
+
+  whenever customer finished, paid is 1
+  whenever cashier finished, paid is 1
