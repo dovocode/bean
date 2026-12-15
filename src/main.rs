@@ -3,6 +3,8 @@ mod certify;
 mod check;
 #[cfg(not(feature = "wasm"))]
 mod editor;
+#[cfg(not(feature = "wasm"))]
+mod effects;
 mod generate;
 mod imports;
 mod lean;
@@ -33,10 +35,12 @@ const USAGE: &str = "Usage:
   bean prove   <file.bean> [--max-k N] [--max-states N] [--show-proof] [--verdict] [--emit-proof-terms]
   bean verdict <file.bean> [--show-proof] [--emit-proof-terms | --all [--json]]
   bean format  <file.bean> [--check]
-  bean refine  <concrete.bean> <abstract.bean> [--map \"ABS_FIELD = CONC_EXPR\"]... [--check-liveness] [--max-states N] [--param NAME=INT]...
+  bean refine  <concrete.bean> <abstract.bean> [--map \"ABS_FIELD = CONC_EXPR\"]... [--hide FIELD]... [--check-liveness] [--max-states N] [--param NAME=INT]...
   bean gpu <program.bean> <map|reduce> <function> [--backend egl|opencl]  (integers from stdin)
   bean interact <theory.bean>
-  bean editor <theory.bean>  (send increasing revision numbers on stdin)
+  bean editor <theory.bean|model.bean>  (send increasing revision numbers on stdin)
+  bean effects <script.bean>
+  bean check <model.bean> [--resume FILE] [--checkpoint NEW_FILE [--pause-after LAYERS]]
   bean type <theory.bean> <term>
   bean emit bean <theory.bean> [--plugin NAME=PATH]...
   bean emit helper <theory.bean> [--offline] [--plugin NAME=PATH]...
@@ -149,6 +153,8 @@ struct Options {
     json: bool,
     params: HashMap<String, i32>,
     refine_maps: Vec<(String, String)>,
+    hidden: Vec<String>,
+    checkpoint: check::checkpoint::Options,
 }
 
 fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
@@ -179,6 +185,8 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
     let mut json = false;
     let mut params: HashMap<String, i32> = HashMap::new();
     let mut refine_maps: Vec<(String, String)> = Vec::new();
+    let mut hidden = Vec::new();
+    let mut checkpoint = check::checkpoint::Options::default();
 
     let mut i = 0;
     while i < args.len() {
@@ -189,6 +197,11 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
             return Err(format!("unsupported simulation option '{arg}'"));
         }
         match arg {
+            "--checkpoint" | "--resume" | "--pause-after" => {
+                let value = args.get(i + 1).ok_or_else(|| format!("{arg} needs a value"))?;
+                checkpoint.set(arg, value)?;
+                i += 2;
+            }
             "--coverage" => { coverage = true; i += 1; }
             "--check-deadlock" => { deadlock = true; i += 1; }
             "--seed" | "--depth" | "--traces" => {
@@ -356,6 +369,14 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
                 params.insert(norm_name, val);
                 i += 2;
             }
+            "--hide" => {
+                let name = args.get(i + 1).ok_or("--hide needs an abstract field")?;
+                if hidden.contains(name) {
+                    return Err(format!("duplicate --hide '{name}'"));
+                }
+                hidden.push(name.clone());
+                i += 2;
+            }
             "--map" => {
                 let spec = args
                     .get(i + 1)
@@ -438,6 +459,9 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
         _ => return Err(USAGE.to_owned()),
     };
 
+    if !hidden.is_empty() && (!matches!(command, Command::Refine(_)) || check_liveness) {
+        return Err("--hide requires safety refinement without --check-liveness".into());
+    }
     if theory.funext != certify::Funext::Axiom && !matches!(command, Command::Rocq) {
         return Err("--no-funext and --funext-premise require 'bean emit rocq' on a theory".into());
     }
@@ -462,6 +486,8 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
             json,
             params,
             refine_maps,
+            hidden,
+            checkpoint,
         },
     ))
 }
@@ -658,7 +684,7 @@ fn check_model(mut model: model::Model, opts: &Options) -> Result<(), String> {
     if let Some(sample) = &opts.sample {
         return check::simulation::simulate(model, &param_vals, sample);
     }
-    let graph = check::verify_with_params(model, opts.limit, &param_vals)
+    let graph = check::verify_with_checkpoint(model, opts.limit, &param_vals, &opts.checkpoint)
         .map_err(|error| format!("{}: {error}", model.name))?;
     if opts.graph {
         use std::io::{self, Write};
@@ -751,6 +777,9 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
 
     #[cfg(not(feature = "wasm"))]
     if let [command, path] = args {
+        if command == "effects" {
+            return effects::run(path).map(|()| ExitCode::SUCCESS);
+        }
         if command == "editor" {
             return editor::serve(path).map(|()| ExitCode::SUCCESS);
         }
@@ -763,6 +792,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         return Err("--json requires 'bean verdict --all' on a theory".into());
     }
     let source = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
+
+    if opts.checkpoint.active() && (!matches!(command, Command::Check) || opts.sample.is_some()
+        || lean::parser::is_program_source(&source) || certify::recognizes(&source)) {
+        return Err("checkpoints require a finite 'bean check' on a model".into());
+    }
 
     if opts.coverage && opts.graph {
         return Err("choose --coverage or --graph".into());
@@ -956,9 +990,15 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
                 &abs_model,
                 &abs_params,
                 &custom_maps,
+                &opts.hidden,
                 opts.check_liveness,
                 opts.limit,
             )?;
+            if !opts.hidden.is_empty() {
+                println!("Visible safety traces verified after hiding {} across {} history states and {} transitions.",
+                    opts.hidden.join(", "), summary.concrete_states, summary.concrete_transitions);
+                return Ok(());
+            }
             let live_note = if opts.check_liveness {
                 ", liveness preserved"
             } else {

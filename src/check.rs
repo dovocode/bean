@@ -33,6 +33,8 @@ fn keep_members(model: &Model, required: bool) -> std::borrow::Cow<'_, Model> {
 }
 
 pub mod simulation;
+pub mod checkpoint;
+mod hiding;
 
 fn validate_params(model: &Model, params: &[i32]) -> Result<(), String> {
     if model.params.len() != params.len() {
@@ -69,6 +71,12 @@ fn initial_state(model: &Model, start: Vec<&IntExpr>, params: &[i32]) -> Result<
 
 /// Verifies a model with concrete parameter values.
 pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result<Graph, String> {
+    verify_with_checkpoint(model, limit, params, &checkpoint::Options::default())
+}
+
+pub fn verify_with_checkpoint(
+    model: &Model, limit: usize, params: &[i32], options: &checkpoint::Options,
+) -> Result<Graph, String> {
     // Fair actions follow a specific member for the entire execution.
     // Sorting members after a step would change which action ran.
     let model = &*keep_members(model, model.claims.iter().any(Claim::is_temporal));
@@ -100,6 +108,7 @@ pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result
         graph.initials.push(root);
     }
 
+    let mut journal = checkpoint::Journal::open(options, model, params)?;
     let mut layer_start = 0usize;
     while layer_start < graph.states.len() {
         let layer_end = graph.states.len();
@@ -194,6 +203,11 @@ pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result
             }
         }
 
+        if !skipped_a_state {
+            if let Some(log) = journal.as_mut() {
+                log.record(&graph, layer_start, layer_end)?;
+            }
+        }
         layer_start = layer_end;
     }
 
@@ -202,6 +216,10 @@ pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result
             "inconclusive: model '{}' has more than {} reachable states; raise the state limit",
             model.name, limit
         ));
+    }
+
+    if let Some(log) = journal {
+        log.finish()?;
     }
 
     // Check temporal liveness claims over the complete reachable graph.
@@ -492,6 +510,7 @@ pub fn verify_refinement(
     abstract_model: &Model,
     abs_params: &[i32],
     custom_maps: &HashMap<String, RefinementMapExpr>,
+    hidden: &[String],
     check_liveness: bool,
     limit: usize,
 ) -> Result<RefinementSummary, String> {
@@ -519,8 +538,18 @@ pub fn verify_refinement(
         },
     }
 
+    for name in hidden {
+        if !abstract_model.fields.iter().any(|f| f.name == *name) || custom_maps.contains_key(name) {
+            return Err(format!("--hide needs an unmapped abstract field, got '{name}'"));
+        }
+    }
     let mut proj_map = Vec::with_capacity(abstract_model.fields.len());
-    for af in &abstract_model.fields {
+    let mut visible = Vec::new();
+    for (index, af) in abstract_model.fields.iter().enumerate() {
+        if hidden.contains(&af.name) {
+            continue;
+        }
+        visible.push(index);
         if let Some(custom) = custom_maps.get(&af.name) {
             match (af.ty, custom) {
                 (FieldType::Int, RefinementMapExpr::Int(expr)) => {
@@ -590,7 +619,7 @@ pub fn verify_refinement(
 
     let project = |c_state: &[i32]| -> Result<Vec<i32>, String> {
         let mut out = Vec::with_capacity(proj_map.len());
-        for (a_idx, pm) in proj_map.iter().enumerate() {
+        for (&a_idx, pm) in visible.iter().zip(&proj_map) {
             match pm {
                 FieldProj::Int(c_idx) => out.push(c_state[*c_idx]),
                 FieldProj::IntExpr(expr) => {
@@ -647,6 +676,13 @@ pub fn verify_refinement(
         Ok(out)
     };
 
+    if !hidden.is_empty() {
+        if visible.is_empty() || check_liveness {
+            return Err("hiding needs at least one visible field and supports safety only".into());
+        }
+        let observations = conc_graph.states.iter().map(|s| project(s)).collect::<Result<Vec<_>, _>>()?;
+        return hiding::verify(concrete, &conc_graph, &abs_graph, &visible, &observations, limit);
+    }
     // Index all reachable states and edges in the abstract model
     let mut abs_state_to_idx: HashMap<Vec<i32>, usize> = HashMap::new();
     for (idx, st) in abs_graph.states.iter().enumerate() {

@@ -1,0 +1,21 @@
+model Receipt audit
+  phase = 0
+  receipt = 0
+  method = 0
+
+  rule select paper
+    when method is 0
+    set method to 1
+  rule select email
+    when method is 0
+    set method to 2
+  rule issue
+    when phase is 0 and method > 0
+    set receipt to method
+    set phase to 1
+  rule archive
+    when phase is 1
+    set receipt to 0
+    set phase to 2
+
+  whenever phase is 1, receipt is method

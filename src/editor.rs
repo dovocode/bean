@@ -1,4 +1,4 @@
-//! Recheck a saved theory and its imports on each revision. Never reuse old goals.
+//! Recheck a saved theory or model on each revision. Never reuse old results.
 use crate::{certify, text::quote, with_imports};
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{self, Receiver};
@@ -6,7 +6,13 @@ use std::sync::mpsc::{self, Receiver};
 fn report(path: &str) -> Result<String, String> {
     let source = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
     if !certify::is_theory(&source) {
-        return Err("editor expects a theory".into());
+        let model = crate::parser::parse_for_editor(&source)?;
+        let graph = crate::check::verify_with_params(&model, crate::DEFAULT_LIMIT, &[])?;
+        let transitions: usize = graph.edges.iter().map(Vec::len).sum();
+        return Ok(format!(
+            r#"{{"file":{},"model":{},"states":{},"transitions":{transitions}}}"#,
+            quote(path), quote(&model.name), graph.states.len()
+        ));
     }
     let mut options = certify::TheoryOptions::default();
     options.use_offline_search()?;

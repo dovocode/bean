@@ -86,6 +86,7 @@ struct QueueDef {
 }
 
 struct ParseCtx {
+    rule_lines: Vec<usize>,
     process_rules: HashMap<String, usize>,
     process_writes: HashMap<String, HashSet<usize>>,
     process_assertions: HashMap<usize, String>,
@@ -113,6 +114,7 @@ struct ParseCtx {
 impl ParseCtx {
     fn new() -> Self {
         Self {
+            rule_lines: Vec::new(),
             process_rules: HashMap::new(),
             process_writes: HashMap::new(),
             process_assertions: HashMap::new(),
@@ -408,6 +410,15 @@ pub fn parse(source: &str) -> Result<Model, String> {
     Ok(model)
 }
 
+#[cfg(not(feature = "wasm"))]
+pub fn parse_for_editor(source: &str) -> Result<Model, String> {
+    let (mut model, ctx) = parse_with_ctx(source)?;
+    for (action, line) in model.actions.iter_mut().zip(ctx.rule_lines) {
+        action.name.push_str(&format!(" [line {line}]"));
+    }
+    Ok(model)
+}
+
 /// Parses a concrete model together with custom `--map "abs_field = conc_expr"` refinement expressions.
 pub fn parse_with_refinement_maps(
     source: &str,
@@ -565,7 +576,7 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                 }
                 if let Some(act) = current_action.take() {
                     let last = last_rule.is_some_and(|last| index > last);
-                    finalize_action(act, &ctx, &mut actions, &mut action_names)?;
+                    finalize_action(act, &mut ctx, &mut actions, &mut action_names)?;
                     if last {
                         ctx.rules = std::mem::take(&mut actions);
                         ctx.rule_names = std::mem::take(&mut action_names);
@@ -805,7 +816,7 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
         finalize_group(g, &ctx)?;
     }
     if let Some(act) = current_action.take() {
-        finalize_action(act, &ctx, &mut actions, &mut action_names)?;
+        finalize_action(act, &mut ctx, &mut actions, &mut action_names)?;
         ctx.rules = actions;
         ctx.rule_names = action_names;
     }
@@ -1588,7 +1599,7 @@ fn parse_start(text: &str, line: usize, ctx: &ParseCtx) -> Result<Vec<IntExpr>, 
 
 fn finalize_action(
     pending: PendingAction,
-    ctx: &ParseCtx,
+    ctx: &mut ParseCtx,
     actions: &mut Vec<Action>,
     action_names: &mut HashSet<String>,
 ) -> Result<(), String> {
@@ -1734,6 +1745,7 @@ fn finalize_action(
         if statically_disabled {
             continue;
         }
+        ctx.rule_lines.push(pending.line_no);
         actions.push(Action {
             name: concrete_name,
             fairness: pending.fairness,

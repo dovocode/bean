@@ -82,6 +82,19 @@ try {
   const duplicate = spawnSync(bean, ["editor", root], {...options, input: "2\n2\n"});
   assert.equal(duplicate.status, 1);
   assert.match(duplicate.stderr, /increasing positive/);
+
+  const model = readFileSync("examples/checkout_process.bean", "utf8");
+  const saved = join(work, "checkout.bean");
+  function reopen(source) {
+    writeFileSync(saved, source);
+    return JSON.parse(execFileSync(bean, ["editor", saved], {...options, input: "1\n"}));
+  }
+  const checkout = reopen(model);
+  assert.equal(checkout.report.states, 9);
+  const failed = reopen(model.replace("waiting is 0 or ", ""));
+  assert.match(failed.error, /step 2: customer leave \[line 9\]/);
+  assert.match(failed.error, /line 15 in cashier check payment/);
+  assert.deepEqual(reopen(model), checkout);
   console.log("Rechecked edits, deletion and recovery in one live editor session.");
   console.log("Imported JSON verdicts and byte-identical Rust, Go and TypeScript exports passed.");
 } finally {

@@ -1,0 +1,43 @@
+effects Local Async Cancel and Timeout
+  # L55: Loopback DNS, monotonic time, timers, cancellation, and racing a
+  # cancelled request against a timeout on controlled local HTTP endpoints.
+  resolve loopback "localhost" into local_ip
+  expect failure "non-loopback" on resolve loopback "example.com" into blocked_ip
+
+  clock now into t0
+  sleep 15 ms
+  clock now into t1
+  expect t1 is at least 10
+
+  # Controlled local loopback HTTP servers (slow and fast).
+  start local http server slow_srv status 200 delay 400 ms body "slow-reply"
+  start local http server fast_srv status 200 delay 0 ms body "fast-reply"
+
+  # 1. Cancellation wins before the timeout against a slow local endpoint.
+  new cancel token req_cancel
+  cancel req_cancel after 20 ms
+  race http get slow_srv path "/slow" with cancel req_cancel timeout 350 ms into out_cancel status st_cancel body bd_cancel
+  expect out_cancel is "cancelled"
+  expect st_cancel is 0
+
+  # 2. Timeout wins before a slow local endpoint when not cancelled.
+  new cancel token no_cancel
+  race http get slow_srv path "/slow" with cancel no_cancel timeout 40 ms into out_timeout status st_timeout body bd_timeout
+  expect out_timeout is "timed_out"
+  expect st_timeout is 0
+
+  # 3. Fast local endpoint completes before cancel or timeout.
+  race http get fast_srv path "/ok" with cancel no_cancel timeout 500 ms into out_ok status st_ok body bd_ok
+  expect out_ok is "completed"
+  expect st_ok is 200
+  expect bd_ok is "fast-reply"
+
+  # 4. Pure timer vs cancellation race.
+  new cancel token timer_cancel
+  cancel timer_cancel after 15 ms
+  race timer 300 ms with cancel timer_cancel into timer_out
+  expect timer_out is "cancelled"
+
+  stop slow_srv
+  stop fast_srv
+  print "L55 cancel, timeout, and local HTTP checks passed."

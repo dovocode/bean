@@ -1,0 +1,18 @@
+model Receipt history
+  phase = 0
+  receipt = 0
+
+  rule print
+    when phase is 0
+    set receipt to 1
+    set phase to 1
+  rule email
+    when phase is 0
+    set receipt to 2
+    set phase to 1
+  rule close
+    when phase is 1
+    set receipt to 0
+    set phase to 2
+
+  always phase <= 2

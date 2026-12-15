@@ -1,0 +1,36 @@
+effects Loopback UDP Datagrams
+  # B31: Preserve zero-length datagrams, binary payloads, and exact sender
+  # addresses between loopback UDP sockets created in this script.
+  bind udp sender on loopback
+  bind udp receiver on loopback
+  address of sender into sender_addr
+  expect sender_addr starts with "127.0.0.1:"
+
+  # Polling before any datagram arrives reports pending.
+  poll receive udp 64 bytes on receiver into state_idle data idle_data from idle_from
+  expect state_idle is "pending"
+
+  # Zero-length datagram preserves both empty payload and exact sender address.
+  send udp sender to receiver empty
+  receive udp 64 bytes on receiver into state_zero data zero_data from zero_from
+  expect state_zero is "received"
+  expect zero_data is ""
+  expect zero_from equals sender_addr
+
+  # Text and raw binary datagrams preserve payload and sender.
+  send udp sender to receiver text "hello-udp"
+  receive udp 64 bytes on receiver into state_text data text_data from text_from
+  expect state_text is "received"
+  expect text_data is "hello-udp"
+  expect text_from equals sender_addr
+
+  send udp sender to receiver bytes "de ad be ef"
+  receive udp 64 bytes on receiver into state_bin data bin_data from bin_from
+  expect state_bin is "received"
+  expect bin_data is "hex:deadbeef"
+  expect bin_from equals sender_addr
+
+  close sender
+  close receiver
+  expect failure "already closed" on send udp sender to receiver empty
+  print "B31 loopback UDP checks passed."

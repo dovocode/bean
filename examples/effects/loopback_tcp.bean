@@ -1,0 +1,39 @@
+effects Loopback TCP States
+  # B30: Distinguish no data yet (pending), received bytes (data),
+  # and a closed peer (eof) on loopback TCP sockets created in this script.
+  listen tcp listener on loopback
+  connect tcp client to listener
+  accept tcp server from listener
+  set nonblocking on client
+  set nonblocking on server
+
+  # Before the client writes, polling reports pending (no data yet).
+  poll receive tcp 16 bytes from server into state_empty data body_empty
+  expect state_empty is "pending"
+  expect body_empty is ""
+
+  # Send text and receive it on the server.
+  send tcp client text "ping" into sent_len
+  expect sent_len is 4
+  receive tcp 16 bytes from server into state_text data body_text
+  expect state_text is "data"
+  expect body_text is "ping"
+
+  # Send raw non-UTF-8 bytes and preserve exact byte values.
+  send tcp client bytes "00 ff 10" into raw_len
+  expect raw_len is 3
+  receive tcp 16 bytes from server into state_raw data body_raw
+  expect state_raw is "data"
+  expect body_raw is "hex:00ff10"
+
+  # Half-close write side so the peer observes a clean EOF.
+  shutdown write on client
+  receive tcp 16 bytes from server into state_eof data body_eof
+  expect state_eof is "eof"
+  expect body_eof is ""
+
+  close client
+  close server
+  close listener
+  expect failure "already closed" on send tcp client text "late"
+  print "B30 loopback TCP checks passed."

@@ -1,0 +1,45 @@
+effects File Offsets and Reuse Safety
+  # B29: Create a non-destructive temp file, append, read at an offset
+  # without moving the stream position, and reject reuse after close.
+  create temp file writer named "notes.txt"
+  write writer text "alpha\nbeta\n"
+  flush writer
+  close writer
+
+  # Non-destructive create_new refuses to overwrite an existing temp file.
+  expect failure "cannot create temp file" on create temp file dup named "notes.txt"
+  expect failure "unsafe temp filename" on create temp file bad named "../escape.txt"
+
+  open file appender for appending temp "notes.txt"
+  write appender text "gamma"
+  flush appender
+  close appender
+
+  open file reader for reading temp "notes.txt"
+  file size of reader into total_bytes
+  expect total_bytes is 16
+
+  read line from reader into first_line
+  expect first_line is "alpha"
+  position of reader into pos_before
+  expect pos_before is 6
+
+  # Offset read must not move the sequential stream position.
+  read 4 bytes from reader at offset 0 into peek
+  expect peek is "alph"
+  position of reader into pos_after
+  expect pos_after equals pos_before
+
+  read line from reader into second_line
+  expect second_line is "beta"
+  read 5 bytes from reader into tail
+  expect tail is "gamma"
+
+  # Read-only handle rejects writes.
+  expect failure "open read-only" on write reader text "nope"
+
+  # Close handle and reject any reuse after close.
+  close reader
+  expect failure "already closed" on read 1 bytes from reader into after_close
+  expect failure "already closed" on position of reader into pos_closed
+  print "B29 file offset and close checks passed."
