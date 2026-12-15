@@ -3,6 +3,7 @@ pub mod codegen;
 mod descent;
 pub mod egraph;
 pub mod kernel;
+pub mod list;
 pub mod parser;
 mod predicate;
 pub mod prover;

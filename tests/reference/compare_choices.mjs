@@ -82,6 +82,21 @@ function distributed(name, values, actions, state, expected) {
   }
 }
 
+function bagState(label) {
+  const values = new Map(label.split("\\n").map(line => line.slice(4).split(" = ")));
+  const fields = [];
+  for (const name of ["basket", "extras", "delivery", "leftovers", "kinds"]) {
+    const value = values.get(name);
+    assert(value, "Missing " + name + " in " + label);
+    for (const fruit of ["apple", "pear"]) {
+      const count = name === "kinds" ? Number(value.includes('"' + fruit + '"')) :
+        (value.match(new RegExp(fruit + " \\|-> (\\d+)"))?.[1] ?? 0);
+      fields.push(name + " " + fruit + " = " + count);
+    }
+  }
+  return [...fields, "phase = " + values.get("phase")].join(", ");
+}
+
 function fifoState(label) {
   const [, accepting] = label.match(/accepting = (\d)/);
   const [, last] = label.match(/lastServed = "(\w+)"/);
@@ -243,10 +258,14 @@ for (const state of pending) {
   }
 }`);
 
-  for (const name of ["choices", "solved/fifo_broker", "two_phase_commit", "raft_election"]) {
+  for (const name of ["choices", "fruit_bags", "solved/fifo_broker", "two_phase_commit", "raft_election"]) {
     const source = resolve("examples", name + ".bean");
     const expected = graph(run(bean, "check", source, "--graph"));
     if (name === "choices") assert.deepEqual(expected, tlc);
+    if (name === "fruit_bags") distributed("FruitBags", [], {
+      Pick: ["pick", 0], PickAgain: ["pick again", 0], Pack: ["pack", 0],
+      SortFruit: ["sort", 0], Repack: ["repack", 0],
+    }, bagState, expected);
     if (name === "solved/fifo_broker") distributed("FifoBroker", ["normal", "urgent"], {
       Enqueue: ["enqueue", 1], Close: ["close intake", 0], Process: ["process next", 0],
     }, fifoState, expected);

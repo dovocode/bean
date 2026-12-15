@@ -24,7 +24,10 @@ use std::time::Instant;
 use std::{env, fs, process::ExitCode};
 
 const USAGE: &str = "Usage:
-  bean check   <file.bean> [--graph] [--max-states N] [--param NAME=INT]...
+  bean --version
+  bean list <program.bean>
+  bean simulate <model.bean> [--seed N] [--depth N] [--traces N] [--check-deadlock] [--param NAME=INT]...
+  bean check   <file.bean> [--graph | --coverage] [--check-deadlock] [--max-states N] [--param NAME=INT]...
   bean prove   <file.bean> [--max-k N] [--max-states N] [--show-proof] [--verdict] [--emit-proof-terms]
   bean verdict <file.bean> [--show-proof] [--emit-proof-terms | --all [--json]]
   bean format  <file.bean> [--check]
@@ -109,6 +112,7 @@ const DEFAULT_MAX_K: usize = 8;
 
 enum Command {
     Check,
+    List,
     Prove,
     Verdict,
     Refine(String),
@@ -136,6 +140,9 @@ struct Options {
     emit_proof_terms: bool,
     check_liveness: bool,
     graph: bool,
+    coverage: bool,
+    deadlock: bool,
+    sample: Option<check::simulation::Sample>,
     json: bool,
     params: HashMap<String, i32>,
     refine_maps: Vec<(String, String)>,
@@ -161,13 +168,38 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
     let mut emit_proof_terms = false;
     let mut check_liveness = false;
     let mut graph = false;
+    let mut coverage = false;
+    let mut deadlock = false;
+    let mut sample = (args.first().map(String::as_str) == Some("simulate")).then_some(
+        check::simulation::Sample { seed: 0, depth: 100, traces: 1 }
+    );
     let mut json = false;
     let mut params: HashMap<String, i32> = HashMap::new();
     let mut refine_maps: Vec<(String, String)> = Vec::new();
 
     let mut i = 0;
     while i < args.len() {
-        match args[i].as_str() {
+        let arg = args[i].as_str();
+        if sample.is_some() && arg.starts_with('-')
+            && !matches!(arg, "--param" | "--seed" | "--traces" | "--depth" | "--check-deadlock")
+        {
+            return Err(format!("unsupported simulation option '{arg}'"));
+        }
+        match arg {
+            "--coverage" => { coverage = true; i += 1; }
+            "--check-deadlock" => { deadlock = true; i += 1; }
+            "--seed" | "--depth" | "--traces" => {
+                let opts = sample.as_mut().ok_or_else(|| format!("{arg} requires 'bean simulate'"))?;
+                let invalid = || format!("expected a nonnegative integer after {arg}");
+                let value = args.get(i + 1).ok_or_else(invalid)?;
+                match arg {
+                    "--seed" => opts.seed = value.parse().map_err(|_| invalid())?,
+                    "--depth" => opts.depth = value.parse().map_err(|_| invalid())?,
+                    _ => opts.traces = value.parse().ok().filter(|n| *n > 0)
+                        .ok_or("--traces needs a positive integer")?,
+                }
+                i += 2;
+            }
             "--search-budget" => {
                 let value = args.get(i + 1).ok_or("--search-budget needs N or unlimited")?;
                 theory.set_budget(value)?;
@@ -357,6 +389,8 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
         return Err("--backend applies only to bean gpu".into());
     }
     let (command, path) = match positional.as_slice() {
+        ["simulate", path] if sample.is_some() => (Command::Check, (*path).to_string()),
+        ["list", path] if args.len() == 2 => (Command::List, (*path).to_string()),
         ["check", path] => (Command::Check, (*path).to_string()),
         ["prove", path] => (Command::Prove, (*path).to_string()),
         ["verdict", path] => (Command::Verdict, (*path).to_string()),
@@ -417,6 +451,9 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
             emit_proof_terms,
             check_liveness,
             graph,
+            deadlock,
+            coverage,
+            sample,
             json,
             params,
             refine_maps,
@@ -499,6 +536,7 @@ fn run_program(command: Command, path: &str, opts: Options) -> Result<(), String
         }
     }
     match command {
+        Command::List => print!("{}", lean::list::declarations(&program)),
         Command::Check | Command::Prove | Command::Verdict => {
             if is_verdict {
                 let laws_count = program.theorems.iter().filter(|t| t.is_law).count();
@@ -602,8 +640,18 @@ fn run_program(command: Command, path: &str, opts: Options) -> Result<(), String
     Ok(())
 }
 
-fn check_model(model: &model::Model, opts: &Options) -> Result<(), String> {
+fn check_model(mut model: model::Model, opts: &Options) -> Result<(), String> {
+    if opts.deadlock {
+        model.claims.push(model::Claim {
+            label: "never deadlocks".into(),
+            kind: ClaimKind::NoDeadlock { unless: None },
+        });
+    }
+    let model = &model;
     let param_vals = resolve_params(model, &opts.params)?;
+    if let Some(sample) = &opts.sample {
+        return check::simulation::simulate(model, &param_vals, sample);
+    }
     let graph = check::verify_with_params(model, opts.limit, &param_vals)
         .map_err(|error| format!("{}: {error}", model.name))?;
     if opts.graph {
@@ -613,6 +661,13 @@ fn check_model(model: &model::Model, opts: &Options) -> Result<(), String> {
             Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
             Err(error) => Err(format!("cannot write graph: {error}")),
         };
+    }
+    if opts.coverage {
+        let mut counts = vec![0; model.actions.len()];
+        for &(id, _) in graph.edges.iter().flatten() {
+            counts[id] += 1;
+        }
+        print!("{}", check::simulation::coverage(model, &counts));
     }
     let transitions: usize = graph.edges.iter().map(Vec::len).sum();
     let sym_note = if model.symmetric_groups.is_empty() {
@@ -679,6 +734,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     if let Some(result) = wasm::worker(args) {
         return result.map(|()| ExitCode::SUCCESS);
     }
+    if matches!(args, [flag] if flag == "--version" || flag == "-V") {
+        println!("bean {}", env!("CARGO_PKG_VERSION"));
+        return Ok(ExitCode::SUCCESS);
+    }
     if matches!(args, [flag] if flag == "-h" || flag == "--help") {
         println!("{USAGE}");
         return Ok(ExitCode::SUCCESS);
@@ -693,11 +752,18 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     }
     let source = fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))?;
 
-    if opts.graph && (!matches!(command, Command::Check)
-        || lean::parser::is_program_source(&source)
-        || (certify::recognizes(&source) && opts.params.is_empty()))
+    if opts.coverage && opts.graph {
+        return Err("choose --coverage or --graph".into());
+    }
+    if (opts.graph || opts.coverage || opts.deadlock || opts.sample.is_some())
+        && (!matches!(command, Command::Check)
+            || lean::parser::is_program_source(&source)
+            || (certify::recognizes(&source) && opts.params.is_empty()))
     {
-        return Err("--graph requires a finite model check or a population with --param".into());
+        if opts.graph {
+            return Err("--graph requires a finite model check or a population with --param".into());
+        }
+        return Err("simulation, coverage and deadlock checks require a model or a population with --param".into());
     }
     if opts.all {
         if !matches!(command, Command::Verdict) || !certify::is_theory(&source) {
@@ -757,7 +823,7 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
             Command::Type(term) => certify::query(source, &term, true, &opts.theory),
             Command::Check if !opts.params.is_empty() => {
                 let model = certify::population_model(source, None)?;
-                check_model(&model, &opts)
+                check_model(model, &opts)
             }
             Command::Check | Command::Prove | Command::Verdict | Command::Lean => {
                 certify::verify(
@@ -791,7 +857,7 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
         return run_program(command, &path, opts);
     }
 
-    if matches!(command, Command::Gpu(..) | Command::Run(_) | Command::Verdict) {
+    if matches!(command, Command::List | Command::Gpu(..) | Command::Run(_) | Command::Verdict) {
         return Err(format!(
             "{path}: this command expects a Bean 'program', 'laws', or 'proofs' file"
         ));
@@ -802,7 +868,7 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
     }
     let model = parser::parse(&source).map_err(|error| format!("{path}: {error}"))?;
     match command {
-        Command::Check => return check_model(&model, &opts),
+        Command::Check => return check_model(model, &opts),
         Command::Prove => {
             let summary = prove::prove(&model, opts.max_k, opts.limit)
                 .map_err(|error| format!("{}: {error}", model.name))?;
@@ -896,7 +962,7 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
                 summary.stuttering_steps,
             );
         }
-        Command::Gpu(..) | Command::Run(_) | Command::Verdict | Command::Lean | Command::Rocq | Command::Bean | Command::Helper | Command::Replay(_) | Command::Interact | Command::Type(_) => unreachable!(),
+        Command::List | Command::Gpu(..) | Command::Run(_) | Command::Verdict | Command::Lean | Command::Rocq | Command::Bean | Command::Helper | Command::Replay(_) | Command::Interact | Command::Type(_) => unreachable!(),
     }
     Ok(())
 }

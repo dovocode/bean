@@ -32,12 +32,9 @@ fn keep_members(model: &Model, required: bool) -> std::borrow::Cow<'_, Model> {
     result
 }
 
-/// Verifies a model with concrete parameter values.
-pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result<Graph, String> {
-    // Fair actions follow a specific member for the entire execution.
-    // Sorting members after a step would change which action ran.
-    let model = &*keep_members(model, model.claims.iter().any(Claim::is_temporal));
+pub mod simulation;
 
+fn validate_params(model: &Model, params: &[i32]) -> Result<(), String> {
     if model.params.len() != params.len() {
         let names: Vec<&str> = model.params.iter().map(|p| p.name.as_str()).collect();
         return Err(format!(
@@ -56,18 +53,34 @@ pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result
         }
     }
 
+    Ok(())
+}
+
+fn initial_state(model: &Model, start: Vec<&IntExpr>, params: &[i32]) -> Result<State, String> {
+    let mut initial = Vec::with_capacity(model.fields.len());
+    for (expr, field) in start.iter().zip(&model.fields) {
+        let val = expr.eval(&[], None, params).ok_or_else(|| {
+            format!("arithmetic overflow while computing initial value of field '{}'", field.name)
+        })?;
+        initial.push(val);
+    }
+    Ok(initial)
+}
+
+/// Verifies a model with concrete parameter values.
+pub fn verify_with_params(model: &Model, limit: usize, params: &[i32]) -> Result<Graph, String> {
+    // Fair actions follow a specific member for the entire execution.
+    // Sorting members after a step would change which action ran.
+    let model = &*keep_members(model, model.claims.iter().any(Claim::is_temporal));
+
+    validate_params(model, params)?;
+
     let mut graph = Graph::default();
     let mut parents = Vec::new();
     let mut ids = HashMap::new();
     let mut skipped_a_state = false;
     for start in model.starts() {
-        let mut initial = Vec::with_capacity(model.fields.len());
-        for (expr, field) in start.iter().zip(&model.fields) {
-            let val = expr.eval(&[], None, params).ok_or_else(|| {
-                format!("arithmetic overflow while computing initial value of field '{}'", field.name)
-            })?;
-            initial.push(val);
-        }
+        let initial = initial_state(model, start, params)?;
         if let Some(claim) = violated_invariant(model, &initial, params)? {
             return Err(format!(
                 "claim '{}' violated after 0 steps\n  initial: {}",
@@ -292,11 +305,19 @@ fn check_deadlock_at(
     id: usize,
     params: &[i32],
 ) -> Result<(), String> {
+    if let Some(claim) = violated_deadlock(model, &states[id], params)? {
+        let (steps, trace) = trace_to_state(model, states, parents, id);
+        return Err(format!("claim '{}' violated: deadlock after {steps} steps\n{trace}", claim.label));
+    }
+    Ok(())
+}
+
+fn violated_deadlock<'a>(model: &'a Model, state: &[i32], params: &[i32]) -> Result<Option<&'a Claim>, String> {
     for claim in &model.claims {
         if let ClaimKind::NoDeadlock { unless } = &claim.kind {
             let excused = match unless {
                 None => false,
-                Some(expr) => expr.eval(&states[id], None, params).ok_or_else(|| {
+                Some(expr) => expr.eval(state, None, params).ok_or_else(|| {
                     format!(
                         "arithmetic overflow while evaluating claim '{}'",
                         claim.label
@@ -304,24 +325,27 @@ fn check_deadlock_at(
                 })?,
             };
             if !excused {
-                let (steps, trace) = trace_to_state(model, states, parents, id);
-                return Err(format!(
-                    "claim '{}' violated: deadlock after {steps} steps\n{trace}",
-                    claim.label
-                ));
+                return Ok(Some(claim));
             }
         }
     }
-    Ok(())
+    Ok(None)
+}
+
+fn enabled(action: &Action, state: &[i32], params: &[i32]) -> Option<bool> {
+    for guard in &action.guards {
+        if !guard.eval(state, None, params)? {
+            return Some(false);
+        }
+    }
+    Some(true)
 }
 
 fn evaluate_action(action: &Action, state: &[i32], params: &[i32]) -> StepOutcome {
-    for guard in &action.guards {
-        match guard.eval(state, None, params) {
-            Some(true) => {}
-            Some(false) => return StepOutcome::Disabled,
-            None => return StepOutcome::GuardOverflow,
-        }
+    match enabled(action, state, params) {
+        Some(true) => {}
+        Some(false) => return StepOutcome::Disabled,
+        None => return StepOutcome::GuardOverflow,
     }
     match step(action, state, params) {
         Ok(next) => StepOutcome::Next(next),

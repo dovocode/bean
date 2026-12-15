@@ -20,3 +20,5 @@ model Door choices
     then door = shut
 
   never gets stuck
+  whenever door is shut, enabled(choose, reset) and not enabled(reset)
+  whenever door is open, enabled(reset, choose) and not enabled(choose)

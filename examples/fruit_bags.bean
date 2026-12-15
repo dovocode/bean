@@ -1,0 +1,43 @@
+model Fruit bags
+  enum Fruit: apple, pear
+  bag basket of Fruit
+  bag extras of Fruit
+  bag delivery of Fruit
+  bag leftovers of Fruit
+  set kinds of Fruit
+  phase = 0
+
+  rule pick
+    when phase == 0
+    add apple to basket
+    add pear to extras
+    then phase = 1
+
+  rule pick again
+    when phase == 1
+    add apple to basket
+    then phase = 2
+
+  rule pack
+    when phase == 2
+    combine basket and extras into delivery
+    then phase = 3
+
+  rule sort
+    when phase == 3
+    copy delivery into kinds
+    subtract basket from delivery into leftovers
+    then phase = 4
+
+  rule repack
+    when phase == 4
+    map delivery into delivery using apple, apple
+    copy kinds into extras
+    then phase = 5
+
+  whenever phase >= 2, copies of apple in basket == 2
+  whenever phase >= 3, basket is a subbag of delivery
+  whenever phase >= 3, size of delivery == 3
+  whenever phase == 4, size of kinds == 2
+  whenever phase == 4, pear is in leftovers and apple is not in leftovers
+  whenever phase == 5, copies of apple in delivery == 3 and size of extras == 2

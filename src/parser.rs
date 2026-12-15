@@ -1,3 +1,5 @@
+mod bags;
+mod enabled;
 use std::collections::{HashMap, HashSet};
 
 use crate::model::{
@@ -58,7 +60,7 @@ struct Binding {
     member_label: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SetDomain {
     Range(usize),
     Enum(usize),
@@ -66,6 +68,7 @@ enum SetDomain {
 
 #[derive(Debug, Clone)]
 struct SetDef {
+    bag: bool,
     name: String,
     domain: SetDomain,
     fields: Vec<usize>,
@@ -82,6 +85,9 @@ struct QueueDef {
 }
 
 struct ParseCtx {
+    // Populate only after the last rule so a later alternative cannot change an earlier query.
+    rules: Vec<Action>,
+    rule_names: HashSet<String>,
     enums: Vec<EnumType>,
     enum_names: HashMap<String, usize>,
     /// variant name -> list of (enum_idx, variant_idx)
@@ -103,6 +109,8 @@ struct ParseCtx {
 impl ParseCtx {
     fn new() -> Self {
         Self {
+            rules: Vec::new(),
+            rule_names: HashSet::new(),
             enums: Vec::new(),
             enum_names: HashMap::new(),
             variants: HashMap::new(),
@@ -399,7 +407,8 @@ pub fn parse_with_refinement_maps(
     abs_model: &Model,
     raw_maps: &[(String, String)],
 ) -> Result<(Model, HashMap<String, RefinementMapExpr>), String> {
-    let (model, ctx) = parse_with_ctx(source)?;
+    let (mut model, mut ctx) = parse_with_ctx(source)?;
+    ctx.rules = model.actions;
     let mut parsed = HashMap::new();
     let empty_env = HashMap::new();
     for (abs_name, expr_str) in raw_maps {
@@ -436,6 +445,7 @@ pub fn parse_with_refinement_maps(
         };
         parsed.insert(abs_name.clone(), mapped);
     }
+    model.actions = ctx.rules;
     Ok((model, parsed))
 }
 
@@ -517,6 +527,10 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
         raw_entries.push((line_no, indent, content));
     }
 
+    let last_rule = raw_entries.iter().rev().find(|(_, indent, text)| {
+        *indent == 2 && (strip_action_header(text).is_some() || text.starts_with("or rule "))
+    }).map(|(line, _, _)| *line);
+
     for (line_no, indent, content_str) in raw_entries {
         let content = content_str.as_str();
         match indent {
@@ -542,7 +556,12 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                     finalize_group(g, &ctx)?;
                 }
                 if let Some(act) = current_action.take() {
+                    let last = Some(act.line_no) == last_rule;
                     finalize_action(act, &ctx, &mut actions, &mut action_names)?;
+                    if last {
+                        ctx.rules = std::mem::take(&mut actions);
+                        ctx.rule_names = std::mem::take(&mut action_names);
+                    }
                 }
 
                 let alternate_rule = content.strip_prefix("or rule ");
@@ -644,7 +663,9 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
                         let pending = parse_group_header(rest, line_no, &mut ctx, false)?;
                         current_group = Some(pending);
                     } else if let Some(rest) = strip_keyword_prefix(content, "set") {
-                        parse_set_declaration(rest, line_no, &mut ctx)?;
+                        parse_set_declaration(rest, line_no, &mut ctx, false)?;
+                    } else if let Some(rest) = strip_keyword_prefix(content, "bag").filter(|s| s.contains(" of ") && !s.contains('=')) {
+                        parse_set_declaration(rest, line_no, &mut ctx, true)?;
                     } else if let Some(rest) = strip_keyword_prefix(content, "queue") {
                         parse_queue_declaration(rest, line_no, &mut ctx)?;
                     } else {
@@ -771,6 +792,8 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
     }
     if let Some(act) = current_action.take() {
         finalize_action(act, &ctx, &mut actions, &mut action_names)?;
+        ctx.rules = actions;
+        ctx.rule_names = action_names;
     }
 
     let name = model_name.ok_or_else(|| "missing 'model NAME' header".to_string())?;
@@ -804,7 +827,7 @@ fn parse_with_ctx(source: &str) -> Result<(Model, ParseCtx), String> {
         param_assumptions: ctx.param_assumptions.clone(),
         fields: ctx.fields.clone(),
         additional_starts,
-        actions,
+        actions: std::mem::take(&mut ctx.rules),
         claims,
         symmetric_groups,
     };
@@ -1098,19 +1121,17 @@ fn parse_group_field(
     Ok(())
 }
 
-/// Parses a plain-English finite set declaration:
-///   `set seen of (1..4)`
-///   `set synced of Node`
-fn parse_set_declaration(rest: &str, line_no: usize, ctx: &mut ParseCtx) -> Result<(), String> {
+fn parse_set_declaration(rest: &str, line_no: usize, ctx: &mut ParseCtx, bag: bool) -> Result<(), String> {
+    let kind = if bag { "bag" } else { "set" };
     let Some((lhs, rhs)) = rest.split_once(" of ") else {
         return Err(format!(
-            "line {line_no}: expected 'set NAME of (1..N)' or 'set NAME of EnumName'"
+            "line {line_no}: expected '{kind} NAME of (1..N)' or '{kind} NAME of EnumName'"
         ));
     };
     let set_name = parse_name(lhs, line_no, "set name", true)?;
     ctx.check_symbol_free(&set_name, line_no)?;
-    if ctx.set_names.contains_key(&set_name) {
-        return Err(format!("line {line_no}: duplicate set '{set_name}'"));
+    if ctx.set_names.contains_key(&set_name) || ctx.queue_names.contains_key(&set_name) {
+        return Err(format!("line {line_no}: duplicate {kind} '{set_name}'"));
     }
     let dom_str = rhs.trim();
     let (domain, labels): (SetDomain, Vec<String>) = if let Some(inner) = dom_str
@@ -1119,12 +1140,12 @@ fn parse_set_declaration(rest: &str, line_no: usize, ctx: &mut ParseCtx) -> Resu
     {
         let n: usize = inner.trim().parse().map_err(|_| {
             format!(
-                "line {line_no}: invalid set range '{dom_str}'; expected '(1..N)' with 1 <= N <= 64"
+                "line {line_no}: invalid {kind} range '{dom_str}'; expected '(1..N)' with 1 <= N <= 64"
             )
         })?;
         if n == 0 || n > 64 {
             return Err(format!(
-                "line {line_no}: set size must be between 1 and 64"
+                "line {line_no}: {kind} size must be between 1 and 64"
             ));
         }
         (SetDomain::Range(n), (1..=n).map(|i| i.to_string()).collect())
@@ -1133,7 +1154,7 @@ fn parse_set_declaration(rest: &str, line_no: usize, ctx: &mut ParseCtx) -> Resu
         (SetDomain::Enum(e_idx), vars)
     } else {
         return Err(format!(
-            "line {line_no}: unknown set domain '{dom_str}'; expected '(1..N)' or an enum name"
+            "line {line_no}: unknown {kind} domain '{dom_str}'; expected '(1..N)' or an enum name"
         ));
     };
 
@@ -1146,6 +1167,7 @@ fn parse_set_declaration(rest: &str, line_no: usize, ctx: &mut ParseCtx) -> Resu
     let set_idx = ctx.sets.len();
     ctx.set_names.insert(set_name.clone(), set_idx);
     ctx.sets.push(SetDef {
+        bag,
         name: set_name,
         domain,
         fields,
@@ -1755,13 +1777,16 @@ fn parse_any_update(
         return parse_any_update(&rewritten, line_no, ctx, env, action_name, guards);
     }
 
+    if !line.contains('=') && line.contains(" into ") && matches!(line.split_whitespace().next(), Some("copy" | "combine" | "subtract" | "map")) {
+        return bags::update(line, line_no, ctx);
+    }
     // Plain-English finite set & bounded FIFO queue updates:
     //   `add <elem> to <set>`, `remove <elem> from <set>`, `push <val> to <queue>`, `pop <queue>`, `clear <set|queue>`
     if let Some(rest) = strip_keyword_prefix(line, "add") {
-        return parse_set_update(rest, " to ", 1, line_no, ctx, env);
+        return parse_set_update(rest, " to ", true, line_no, ctx, env, guards);
     }
     if let Some(rest) = strip_keyword_prefix(line, "remove") {
-        return parse_set_update(rest, " from ", 0, line_no, ctx, env);
+        return parse_set_update(rest, " from ", false, line_no, ctx, env, guards);
     }
     if let Some(rest) = strip_keyword_prefix(line, "push") {
         return parse_queue_push(rest, line_no, ctx, env, guards);
@@ -2094,10 +2119,11 @@ fn parse_queue_push(
 fn parse_set_update(
     rest: &str,
     prep: &str,
-    new_bit: i32,
+    add: bool,
     line_no: usize,
     ctx: &ParseCtx,
     env: &HashMap<String, Binding>,
+    guards: &mut Vec<BoolExpr>,
 ) -> Result<Vec<Update>, String> {
     let (core, loop_spec) = split_update_for_clause(rest, line_no, ctx)?;
     let Some((elem_raw, set_raw)) = core.split_once(prep) else {
@@ -2111,42 +2137,19 @@ fn parse_set_update(
     })?;
     let set_def = &ctx.sets[s_idx];
 
-    let build_for_env = |e: &HashMap<String, Binding>, cond: BoolExpr| -> Result<Vec<Update>, String> {
+    let mut build_for_env = |e: &HashMap<String, Binding>, cond: BoolExpr| -> Result<Vec<Update>, String> {
         let elem_toks = tokenize(elem_raw.trim(), line_no)?;
         let mut ep = ExprParser::new(&elem_toks, line_no, ctx, e, false, false);
         let val = ep.parse_int_expr()?;
         ep.expect_end()?;
-        let (elem_expr, offset) = match set_def.domain {
-            SetDomain::Range(n) => {
-                let ie = match val {
-                    TypedVal::Int(ex) => ex.simplify(),
-                    _ => {
-                        return Err(format!(
-                            "line {line_no}: set '{}' expects integers in 1..{n}",
-                            set_def.name
-                        ));
-                    }
-                };
-                (ie, 1i32)
-            }
-            SetDomain::Enum(e_idx) => {
-                let ie = val.resolve_as_enum(e_idx, line_no, ctx)?.simplify();
-                (ie, 0i32)
-            }
-        };
+        let (elem_expr, offset) = set_def.element(val, line_no, ctx)?;
         if let IntExpr::Literal(v) = elem_expr {
-            let slot = (v - offset) as usize;
-            let Some(&field_idx) = set_def.fields.get(slot) else {
-                return Err(format!(
-                    "line {line_no}: element '{v}' is out of range for set '{}'",
-                    set_def.name
-                ));
-            };
+            let field_idx = set_def.fields[(v - offset) as usize];
             let upd_val = match cond {
-                BoolExpr::Literal(true) => IntExpr::Literal(new_bit),
+                BoolExpr::Literal(true) => set_def.change(field_idx, add),
                 dyn_c => IntExpr::If {
                     cond: Box::new(dyn_c),
-                    then_expr: Box::new(IntExpr::Literal(new_bit)),
+                    then_expr: Box::new(set_def.change(field_idx, add)),
                     else_expr: Box::new(IntExpr::Field(field_idx)),
                 }
                 .simplify(),
@@ -2158,6 +2161,16 @@ fn parse_set_update(
             }]);
         }
         // Dynamic element expression: update each slot conditionally if `elem_expr == slot_val`.
+        if set_def.bag {
+            if let SetDomain::Range(max) = set_def.domain {
+                for (op, bound) in [(Comparison::Ge, 1), (Comparison::Le, max as i32)] {
+                    let in_range = BoolExpr::Compare {
+                        left: elem_expr.clone(), op, right: IntExpr::Literal(bound),
+                    };
+                    guards.push(BoolExpr::Implies(Box::new(cond.clone()), Box::new(in_range)).simplify());
+                }
+            }
+        }
         let mut ups = Vec::with_capacity(set_def.fields.len());
         for (i, &field_idx) in set_def.fields.iter().enumerate() {
             let match_slot = BoolExpr::Compare {
@@ -2171,7 +2184,7 @@ fn parse_set_update(
                 kind: UpdateKind::Set,
                 value: IntExpr::If {
                     cond: Box::new(full_cond),
-                    then_expr: Box::new(IntExpr::Literal(new_bit)),
+                    then_expr: Box::new(set_def.change(field_idx, add)),
                     else_expr: Box::new(IntExpr::Field(field_idx)),
                 }
                 .simplify(),
@@ -3402,6 +3415,11 @@ impl<'a> ExprParser<'a> {
     }
 
     fn parse_bool_primary(&mut self) -> Result<BoolExpr, String> {
+        if self.peek().is_some_and(|t| t.is_word("enabled"))
+            && matches!(self.tokens.get(self.pos + 1), Some(Token::LParen))
+        {
+            return self.parse_enabled();
+        }
         if self.peek().is_some_and(|t| t.is_word("true")) {
             self.next_tok();
             return Ok(BoolExpr::Literal(true));
@@ -3438,6 +3456,12 @@ impl<'a> ExprParser<'a> {
                     } else {
                         false
                     };
+                    self.require_state()?;
+                    if ["a", "subbag", "of"].iter().enumerate().all(|(i, word)| {
+                        self.tokens.get(self.pos + i).is_some_and(|t| t.is_word(word))
+                    }) {
+                        return self.subbag(s_idx, negated);
+                    }
                     if self.peek().is_some_and(|t| t.is_word("empty")) {
                         self.next_tok();
                         let size_expr = set_size_expr(&self.ctx.sets[s_idx]);
@@ -3459,6 +3483,7 @@ impl<'a> ExprParser<'a> {
                     } else {
                         false
                     };
+                    self.require_state()?;
                     if self.peek().is_some_and(|t| t.is_word("empty")) {
                         self.next_tok();
                         let q = &self.ctx.queues[q_idx];
@@ -3807,8 +3832,10 @@ impl<'a> ExprParser<'a> {
                 ));
             }
             self.next_tok();
-            let inner = self.parse_primary()?;
-            return match inner {
+            self.allow_next = false;
+            let inner = self.parse_primary();
+            self.allow_next = true;
+            return match inner? {
                 TypedVal::Int(e) => Ok(TypedVal::Int(e.to_next())),
                 TypedVal::Enum(idx, e) => Ok(TypedVal::Enum(idx, e.to_next())),
                 other => Ok(other),
@@ -3835,6 +3862,7 @@ impl<'a> ExprParser<'a> {
                 Ok(inner)
             }
             Some(tok) if tok.is_word("if") => self.parse_if_expr(),
+            Some(tok) if tok.is_word("copies") && self.tokens.get(self.pos + 1).is_some_and(|t| t.is_word("of")) => self.copies(),
             Some(tok) if tok.is_word("count") => self.parse_count_expr(),
             Some(tok) if tok.is_word("sum") => self.parse_sum_expr(),
             Some(tok)
@@ -4231,6 +4259,7 @@ impl<'a> ExprParser<'a> {
     }
 
     fn parse_size_expr(&mut self) -> Result<TypedVal, String> {
+        self.require_state()?;
         self.next_tok(); // consume `size` or `length`
         if !self.next_tok().is_some_and(|t| t.is_word("of")) {
             return Err(format!(
@@ -4260,6 +4289,7 @@ impl<'a> ExprParser<'a> {
     }
 
     fn parse_front_expr(&mut self) -> Result<TypedVal, String> {
+        self.require_state()?;
         self.next_tok(); // consume `front` or `head`
         if !self.next_tok().is_some_and(|t| t.is_word("of")) {
             return Err(format!(
@@ -4294,39 +4324,16 @@ impl<'a> ExprParser<'a> {
         negated: bool,
     ) -> Result<BoolExpr, String> {
         let set_def = &self.ctx.sets[set_idx];
-        let (elem_expr, offset) = match set_def.domain {
-            SetDomain::Range(n) => {
-                let ie = match elem {
-                    TypedVal::Int(e) => e.simplify(),
-                    _ => {
-                        return Err(format!(
-                            "line {}: set '{}' expects integers in 1..{n}",
-                            self.line_no, set_def.name
-                        ));
-                    }
-                };
-                (ie, 1i32)
-            }
-            SetDomain::Enum(e_idx) => {
-                let ie = elem.resolve_as_enum(e_idx, self.line_no, self.ctx)?.simplify();
-                (ie, 0i32)
-            }
-        };
+        self.require_state()?;
+        let (elem_expr, offset) = set_def.element(elem, self.line_no, self.ctx)?;
         if let IntExpr::Literal(v) = elem_expr {
-            let slot = (v - offset) as usize;
-            let Some(&field_idx) = set_def.fields.get(slot) else {
-                return Err(format!(
-                    "line {}: element '{v}' is out of range for set '{}'",
-                    self.line_no, set_def.name
-                ));
-            };
+            let field_idx = set_def.fields[(v - offset) as usize];
             return Ok(BoolExpr::Compare {
                 left: IntExpr::Field(field_idx),
-                op: Comparison::Eq,
-                right: IntExpr::Literal(if negated { 0 } else { 1 }),
+                op: if negated { Comparison::Eq } else { Comparison::Gt },
+                right: IntExpr::Literal(0),
             });
         }
-        // Dynamic membership expression: `OR_i (elem == i+offset and field_i == 1)`
         let mut in_expr: Option<BoolExpr> = None;
         for (i, &field_idx) in set_def.fields.iter().enumerate() {
             let slot_holds = BoolExpr::And(
@@ -4337,8 +4344,8 @@ impl<'a> ExprParser<'a> {
                 }),
                 Box::new(BoolExpr::Compare {
                     left: IntExpr::Field(field_idx),
-                    op: Comparison::Eq,
-                    right: IntExpr::Literal(1),
+                    op: Comparison::Gt,
+                    right: IntExpr::Literal(0),
                 }),
             );
             in_expr = Some(match in_expr {

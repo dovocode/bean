@@ -210,22 +210,27 @@ pub struct Graph {
 impl IntExpr {
     /// Replaces every `Field(i)` reference with `NextField(i)` for transition claims.
     pub fn to_next(&self) -> Self {
+        self.map_fields(&IntExpr::NextField)
+    }
+
+    pub fn map_fields(&self, field: &impl Fn(usize) -> IntExpr) -> Self {
         match self {
             IntExpr::Literal(v) => IntExpr::Literal(*v),
             IntExpr::Param(p) => IntExpr::Param(*p),
-            IntExpr::Field(f) | IntExpr::NextField(f) => IntExpr::NextField(*f),
-            IntExpr::Neg(e) => IntExpr::Neg(Box::new(e.to_next())),
-            IntExpr::Add(a, b) => IntExpr::Add(Box::new(a.to_next()), Box::new(b.to_next())),
-            IntExpr::Sub(a, b) => IntExpr::Sub(Box::new(a.to_next()), Box::new(b.to_next())),
-            IntExpr::Mul(a, b) => IntExpr::Mul(Box::new(a.to_next()), Box::new(b.to_next())),
+            IntExpr::Field(f) => field(*f),
+            IntExpr::NextField(f) => IntExpr::NextField(*f),
+            IntExpr::Neg(e) => IntExpr::Neg(Box::new(e.map_fields(field))),
+            IntExpr::Add(a, b) => IntExpr::Add(Box::new(a.map_fields(field)), Box::new(b.map_fields(field))),
+            IntExpr::Sub(a, b) => IntExpr::Sub(Box::new(a.map_fields(field)), Box::new(b.map_fields(field))),
+            IntExpr::Mul(a, b) => IntExpr::Mul(Box::new(a.map_fields(field)), Box::new(b.map_fields(field))),
             IntExpr::If {
                 cond,
                 then_expr,
                 else_expr,
             } => IntExpr::If {
-                cond: Box::new(cond.to_next()),
-                then_expr: Box::new(then_expr.to_next()),
-                else_expr: Box::new(else_expr.to_next()),
+                cond: Box::new(cond.map_fields(field)),
+                then_expr: Box::new(then_expr.map_fields(field)),
+                else_expr: Box::new(else_expr.map_fields(field)),
             },
         }
     }
@@ -323,18 +328,22 @@ impl IntExpr {
 
 impl BoolExpr {
     pub fn to_next(&self) -> Self {
+        self.map_fields(&IntExpr::NextField)
+    }
+
+    pub fn map_fields(&self, field: &impl Fn(usize) -> IntExpr) -> Self {
         match self {
             BoolExpr::Literal(b) => BoolExpr::Literal(*b),
             BoolExpr::Compare { left, op, right } => BoolExpr::Compare {
-                left: left.to_next(),
+                left: left.map_fields(field),
                 op: *op,
-                right: right.to_next(),
+                right: right.map_fields(field),
             },
-            BoolExpr::Not(e) => BoolExpr::Not(Box::new(e.to_next())),
-            BoolExpr::And(a, b) => BoolExpr::And(Box::new(a.to_next()), Box::new(b.to_next())),
-            BoolExpr::Or(a, b) => BoolExpr::Or(Box::new(a.to_next()), Box::new(b.to_next())),
+            BoolExpr::Not(e) => BoolExpr::Not(Box::new(e.map_fields(field))),
+            BoolExpr::And(a, b) => BoolExpr::And(Box::new(a.map_fields(field)), Box::new(b.map_fields(field))),
+            BoolExpr::Or(a, b) => BoolExpr::Or(Box::new(a.map_fields(field)), Box::new(b.map_fields(field))),
             BoolExpr::Implies(a, b) => {
-                BoolExpr::Implies(Box::new(a.to_next()), Box::new(b.to_next()))
+                BoolExpr::Implies(Box::new(a.map_fields(field)), Box::new(b.map_fields(field)))
             }
         }
     }
