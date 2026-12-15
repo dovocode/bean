@@ -1,0 +1,41 @@
+program Drawing a frame
+  enum Input
+    idle
+    pressed
+    focus_lost
+    quit
+
+  enum Session
+    open(held: Bool, audio_frames: Int)
+    closed
+
+  fn update(current: Session, event: Input) -> Session
+    match current
+      closed => closed
+      open(held, queued) =>
+        match event
+          idle => open(held, queued)
+          pressed => open(true, queued + 1)
+          focus_lost => open(false, queued)
+          quit => closed
+
+  fn pixel(current: Session) -> Int
+    match current
+      closed => 0
+      open(held, queued) => if held then 255 else 0
+
+  fn queued_frames(current: Session) -> Int
+    match current
+      closed => 0
+      open(held, queued) => queued
+
+  law losing_focus_releases_the_key (for any current: Session)
+    then pixel(update(current, focus_lost)) is 0
+    prove by checking every case of current
+
+  law quitting_discards_buffered_audio (for any current: Session)
+    then queued_frames(update(current, quit)) is 0
+    prove by checking every case of current
+
+  law input_cannot_reopen_a_closed_window (for any event: Input)
+    then update(closed, event) is closed

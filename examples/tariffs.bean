@@ -1,0 +1,19 @@
+program Parcel prices
+  # The price of a group is the sum of its parcels.
+  enum Parcel
+    single(price: Int)
+    group(left: Parcel, right: Parcel)
+
+  fn price(items: Parcel) -> Int
+    match items
+      single(value) => value
+      group(left, right) => price(left) + price(right)
+
+  fn with_fee(items: Parcel, fee: Int) -> Int
+    price(items) + fee
+
+  law one_fee (for any items: Parcel, fee: Int)
+    then with_fee(items, fee) is price(items) + fee
+
+  law group_price (for any left: Parcel, right: Parcel)
+    then price(group(left, right)) is price(left) + price(right)

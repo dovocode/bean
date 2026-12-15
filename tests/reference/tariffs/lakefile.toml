@@ -1,0 +1,6 @@
+name = "tariffs"
+[[lean_lib]]
+name = "Tariffs"
+[[lean_exe]]
+name = "client"
+root = "Main"
