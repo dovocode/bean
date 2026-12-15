@@ -44,7 +44,7 @@ const USAGE: &str = "Usage:
   bean emit lean <file.bean>
   bean emit rocq <file.bean> [--no-funext | --funext-premise]
   bean run     <file.bean> <expr> [--verify-parallel]
-  bean emit    <rust|go|typescript|wgsl> <file.bean> [--max-states N] [--param NAME=INT]... [--prove] [--max-k N]
+  bean emit    <rust|go|typescript|wgsl|metal|cuda> <file.bean> [--max-states N] [--param NAME=INT]... [--prove] [--max-k N]
 
 Start with a working example:
   bean verdict examples/booking.bean
@@ -425,9 +425,11 @@ fn parse_args(args: &[String]) -> Result<(Command, String, Options), String> {
                 "go" => Target::Go,
                 "typescript" => Target::TypeScript,
                 "wgsl" => Target::Wgsl,
+                "metal" => Target::Metal,
+                "cuda" => Target::Cuda,
                 _ => {
                     return Err(format!(
-                        "Unknown target '{target}'. Choose rust, go, typescript, wgsl, bean, helper, lean or rocq."
+                        "Unknown target '{target}'. Choose rust, go, typescript, wgsl, metal, cuda, bean, helper, lean or rocq."
                     ));
                 }
             };
@@ -850,7 +852,7 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
             }
             Command::Run(_) => Err("--verify-parallel applies only to programs".into()),
             Command::Interact => certify::interact(source, &opts.theory),
-            Command::Emit(target) if !matches!(target, Target::Wgsl) => {
+            Command::Emit(target) if !target.is_shader() => {
                 let model = certify::population_model(source, Some((opts.limit, opts.max_k)))?;
                 print!("{}", generate::generate(&model, target));
                 Ok(())
@@ -906,9 +908,9 @@ fn run_file(command: Command, path: String, source: String, opts: Options) -> Re
             }
         }
         Command::Emit(target) => {
-            if matches!(target, Target::Wgsl) {
+            if target.is_shader() {
                 return Err(format!(
-                    "{path}: 'wgsl' GPU shader target is only supported for Bean 'program' files (not TLA+ 'model' files)"
+                    "{path}: GPU shader output is only supported for Bean 'program' files (not TLA+ 'model' files)"
                 ));
             }
             let run_symbolic =

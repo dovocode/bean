@@ -7,6 +7,14 @@ pub enum Target {
     Go,
     TypeScript,
     Wgsl,
+    Metal,
+    Cuda,
+}
+
+impl Target {
+    pub fn is_shader(&self) -> bool {
+        matches!(self, Self::Wgsl | Self::Metal | Self::Cuda)
+    }
 }
 
 /// Generates a self-contained, compiled, verified transition module for Rust, Go, or TypeScript.
@@ -16,7 +24,7 @@ pub fn generate(model: &Model, target: Target) -> String {
         Target::Rust => generate_rust(model),
         Target::Go => generate_go(model),
         Target::TypeScript => generate_typescript(model),
-        Target::Wgsl => unreachable!("wgsl target is handled only for Bean program files"),
+        Target::Wgsl | Target::Metal | Target::Cuda => unreachable!("shader target is handled only for Bean program files"),
     }
 }
 

@@ -14,7 +14,7 @@ use crate::text::quote;
 
 pub fn generate_program(program: &Program, target: Target) -> Result<String, String> {
     let checked = |f: &FuncDecl| f.template == Template::Source(0) && !f.preconditions.is_empty();
-    if !matches!(target, Target::Wgsl)
+    if !target.is_shader()
         && program.functions.iter().any(checked)
     {
         let ident = |name: &str| match target {
@@ -32,7 +32,7 @@ pub fn generate_program(program: &Program, target: Target) -> Result<String, Str
                     Target::Rust => rust_ctor_fn(program, i, j),
                     Target::TypeScript => ts_ctor_fn(program, i, j),
                     Target::Go => go_ctor_type(program, i, j),
-                    Target::Wgsl => unreachable!(),
+                    Target::Wgsl | Target::Metal | Target::Cuda => unreachable!(),
                 });
             }
         }
@@ -55,6 +55,8 @@ pub fn generate_program(program: &Program, target: Target) -> Result<String, Str
         Target::Go => generate_go(program),
         Target::TypeScript => generate_typescript(program),
         Target::Wgsl => generate_wgsl(program),
+        Target::Metal => generate_device_kernels(program, Shader::Metal)?,
+        Target::Cuda => generate_device_kernels(program, Shader::Cuda)?,
     })
 }
 
@@ -2382,13 +2384,15 @@ enum Shader {
     Wgsl,
     Glsl,
     OpenCl,
+    Metal,
+    Cuda,
 }
 
 impl Shader {
     fn var(self, n: &str) -> String {
         match self {
-            Self::Glsl | Self::OpenCl => format!("v_{n}"),
             Self::Wgsl => n.into(),
+            _ => format!("v_{n}"),
         }
     }
     fn ty(self, t: Type) -> &'static str {
@@ -2400,8 +2404,8 @@ impl Shader {
     }
     fn function(self, program: &Program, idx: usize) -> String {
         match self {
-            Self::Glsl | Self::OpenCl => format!("f{idx}"),
             Self::Wgsl => program.functions[idx].name.clone(),
+            _ => format!("f{idx}"),
         }
     }
     fn local(self, n: &str, t: Type) -> String {
@@ -2524,7 +2528,7 @@ impl Shader {
                 .iter()
                 .map(|(n, t)| match self {
                     Self::Wgsl => format!("{n}: {}", self.ty(*t)),
-                    Self::Glsl | Self::OpenCl => self.local(n, *t),
+                    _ => self.local(n, *t),
                 })
                 .collect();
             let ret = self.ty(func.ret_ty);
@@ -2532,7 +2536,8 @@ impl Shader {
             let params = params.join(", ");
             match self {
                 Self::Wgsl => writeln!(out, "fn {id}({params}) -> {ret} {{"),
-                Self::Glsl | Self::OpenCl => writeln!(out, "{ret} {id}({params}) {{"),
+                Self::Cuda => writeln!(out, "__device__ {ret} {id}({params}) {{"),
+                _ => writeln!(out, "{ret} {id}({params}) {{"),
             }
             .unwrap();
             if let FuncBody::Expr(expr) = &func.body {
@@ -2577,7 +2582,7 @@ fn native_shader(program: &Program, idx: usize, dialect: Shader) -> Result<Strin
     }
     let mut out = match dialect {
         Shader::OpenCl => String::new(),
-        Shader::Wgsl => unreachable!(),
+        Shader::Wgsl | Shader::Metal | Shader::Cuda => unreachable!(),
         Shader::Glsl => String::from(
             r#"#version 310 es
 precision highp int;
@@ -2594,17 +2599,52 @@ layout(location=0) uniform uint count;
     } else {
         out.push_str("void main() {\n  uint i = gl_GlobalInvocationID.x;\n");
     }
-    if func.params.len() == 1 {
+    batch_body(&mut out, idx, func.params.len() == 1);
+    Ok(out)
+}
+
+fn batch_body(out: &mut String, idx: usize, map: bool) {
+    if map {
         writeln!(out, "  if (i < count) dst[i] = f{idx}(src[i]);").unwrap();
     } else {
-        out.push_str("  uint j = 2u * i;\n");
-        writeln!(
-            out,
-            "  if (j < count) dst[i] = j+1u < count ? f{idx}(src[j],src[j+1u]) : src[j];"
-        )
-        .unwrap();
+        out.push_str("  if (i >= count / 2u + count % 2u) return;\n  uint j = 2u * i;\n");
+        writeln!(out, "  dst[i] = j+1u < count ? f{idx}(src[j],src[j+1u]) : src[j];").unwrap();
     }
     out.push_str("}\n");
+}
+
+fn generate_device_kernels(program: &Program, dialect: Shader) -> Result<String, String> {
+    let order = shader_functions(program);
+    let mut out = match dialect {
+        Shader::Metal => String::from("#include <metal_stdlib>\nusing namespace metal;\n"),
+        Shader::Cuda => String::from("typedef unsigned int uint;\n"),
+        _ => unreachable!(),
+    };
+    dialect.helpers(program, &order, &mut out);
+    let mut emitted = false;
+    for idx in order {
+        let func = &program.functions[idx];
+        if func.template == Template::Instance || func.ret_ty != Type::Int
+            || !func.params.iter().all(|(_, ty)| *ty == Type::Int) {
+            continue;
+        }
+        let operation = match func.params.len() {
+            1 => "map",
+            2 => "reduce",
+            _ => continue,
+        };
+        let entry = format!("{operation}_{}", func.name);
+        match dialect {
+            Shader::Metal => writeln!(out, "kernel void {entry}(device const int *src [[buffer(0)]], device int *dst [[buffer(1)]], constant uint &count [[buffer(2)]], uint i [[thread_position_in_grid]]) {{"),
+            Shader::Cuda => writeln!(out, "extern \"C\" __global__ void {entry}(const int *src, int *dst, uint count) {{\n  uint i = blockIdx.x * blockDim.x + threadIdx.x;"),
+            _ => unreachable!(),
+        }.unwrap();
+        batch_body(&mut out, idx, func.params.len() == 1);
+        emitted = true;
+    }
+    if !emitted {
+        return Err("no pure scalar functions to export as map or reduction kernels".into());
+    }
     Ok(out)
 }
 
