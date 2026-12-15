@@ -104,7 +104,7 @@ node tests/linked.mjs check target/evidence/run-XXXXXX target/evidence/run-XXXXX
 
 Open `linked.tsv` in the command directory. Each row keeps the original acceptance check beside the passing Rust cases and command names. A passing command records what its script ran. It cannot certify every branch, platform or behavior in the requirement. The suite emits a completion line after each comparison. The checker verifies their order and rejects missing or repeated lines. It also checks the command list, exit records, output hashes and spreadsheet against the Rust revision.
 
-Exit 1 indicates a failure. Exit 2 means all runnable checks passed with a hardware gap. For instance, an x86-64 host cannot supply a native ARM64 run. A software adapter can test shader results but leaves device verification open. A matching report keeps every sign-off open for independent review.
+Exit 1 indicates a failure. Exit 2 means the runnable checks passed with missing hardware or reference inputs. See [the reference setup](last-58.md#reproduce-the-reference-checks) for source archives and separate library builds. For instance, an x86-64 host cannot supply a native ARM64 run. A software adapter can test shader results but leaves device verification open. A matching report keeps every sign-off open for independent review.
 
 ## Updating the map
 

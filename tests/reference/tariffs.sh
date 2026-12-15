@@ -19,7 +19,7 @@ test "$("$bean" run tariffs.bean 'with_fee(group(single(5),single(7)),3)' | cut 
 lean Lint.lean >warnings
 grep -q "Lint.lean:2:27: warning:" warnings
 grep -q "Lint.lean:7:25: warning:" warnings
-test "$(grep -c "warning:" warnings)" = 2
+test "$(grep -c '^Lint.lean:.*: warning:' warnings)" = 2
 lake build client
 test "$(.lake/build/bin/client)" = 14
 lean -o Tariffs.olean -c Tariffs.c Tariffs.lean

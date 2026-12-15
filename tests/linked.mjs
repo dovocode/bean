@@ -13,6 +13,7 @@ const digest = path => createHash("sha256").update(readFileSync(path)).digest("h
 const suite = "tests/parity.sh";
 const stages = [...read(suite).matchAll(/^run_comparison (?:node|bash) (\S+)/gm)].map(m => m[1]);
 const standalone = [
+  "tests/reference/typeset.sh",
   "tests/reference/handlers.sh", "tests/reference/workloads.sh",
   "tests/reference/tariffs.sh", "tests/reference/sorts.sh",
   "tests/checkout.sh", "tests/native.sh", "tests/native-arm64.sh",
@@ -35,6 +36,7 @@ for (const path of pointers) {
 
 function inspect(path, exit, out, err) {
   if (exit !== 0) {
+    if (path === "tests/reference/typeset.sh" && exit === 2 && err.trim() === "TLA2TeX needs LaTeX.") return "blocked";
     if (path === "tests/reference/projects.mjs" && exit === 2 && /^Missing pinned source:/.test(err)) return "blocked";
     if (path === "tests/reference/workloads.sh" && exit === 2 && /^Missing Bend reference:/.test(err)) return "blocked";
     if (path === "tests/reference/sorts.sh" && exit === 2 && /^Missing pinned Rocq fixture:/.test(err)) return "blocked";

@@ -22,7 +22,7 @@ mkdir libraries
 ln -s "$PWD/hierarchy-builder/HB" libraries/HB
 export ROCQPATH="$PWD/libraries${ROCQPATH:+:$ROCQPATH}"
 make -C math-comp -j4
-make -C math-comp -j4 test-suite
+make -C math-comp -j4 test-suite ROCQLIBS="-R . mathcomp"
 rocq compile -Q hierarchy-builder/HB HB -R math-comp mathcomp Packing.v >report
 grep -Fx 'Closed under the global context' report
 sed 's/x == x/x == [::]/' Packing.v >Invalid.v

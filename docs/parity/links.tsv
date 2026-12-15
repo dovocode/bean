@@ -115,7 +115,7 @@ L51	L23	lean4:src/Lean/Meta/Sym/,lean4:src/Lean/Elab/Tactic/Cbv.lean	tests/simpl
 L52	L23	lean4:src/Lean/Elab/Tactic/	tests/cli.rs#generalize_moves_all_dependent_locals_in_order
 L53	L35	mathlib4:Mathlib/Tactic/	tests/propositional.rs#example_laws_check_and_replay_from_explicit_steps,tests/propositional.rs#classical_only_claims_are_rejected_in_every_mode
 L54	L34	mathlib4:Mathlib/Tactic/	tests/reference/projects.mjs
-L55	L41	lean4:src/Std/Time/,lean4:src/Std/Async/,lean4:src/Std/Http/	tests/effects.rs#l55_controlled_local_http_races_cancel_and_timeout_and_blocks_external_dns,tests/effects.rs#examples_effects_all_run_cleanly_via_cli,tests/effects.rs#effects_runner_stays_strictly_outside_verifier,tests/effects.rs#failure_checks_require_a_specific_error_and_cannot_recurse
+L55	L41	lean4:src/Std/Time/,lean4:src/Std/Async/,lean4:src/Std/Http/	tests/effects.rs#l55_controlled_local_http_races_cancel_and_timeout_and_blocks_external_dns,tests/effects.rs#examples_effects_all_run_cleanly_via_cli,tests/effects.rs#effects_runner_stays_strictly_outside_verifier,tests/effects.rs#failure_checks_require_a_specific_error_and_cannot_recurse,tests/effects.rs#cancellation_and_timeouts_keep_the_earliest_deadline
 L56	L27	lean4:src/Std/Sat/	examples/gates.bean,tests/propositional.rs#circuit_replay_checks_each_bit_and_the_current_gate_definition
 L57	L45	lean4:src/Lean/Linter/,lean4:tests/docparse/,lean4:doc/examples/	tests/reference/tariffs.sh
 L58	L42	lean4:src/LeanIR.lean,lean4:src/Leanc.lean,lean4:tests/ir/	tests/reference/tariffs.sh
@@ -197,7 +197,7 @@ B25	B17	Bend:bend2/effs/,Bend:tests/io/	tests/parallel_payments.rs#io_checks_arg
 B26	B25	Bend:bend2/effs/process_run.c,Bend:bend2/effs/process_run.js	tests/cli.rs#a_plugin_host_gets_literal_arguments_and_its_proof_is_checked
 B27	B25,B35	Bend:bend2/effs/spawn.c,Bend:tests/io/channel_fork_join.bend	tests/cli.rs#plugin_timeout_discards_even_a_complete_answer_until_the_process_exits,tests/cli.rs#bend_parallel_evaluator_matches_sequential_confluence
 B28	B27	Bend:bend2/effs/chan.c,Bend:tests/io/chan_buffer_drain.bend	examples/closing_channel.bean,tests/processes.rs#closing_a_full_channel_returns_the_unsent_item_and_drains_exactly_once
-B29	B25	Bend:bend2/effs/file_open.c,Bend:bend2/effs/file_read.c	tests/effects.rs#b29_file_offset_read_preserves_position_raw_byte_paths_and_rejects_reuse_after_close,tests/effects.rs#examples_effects_all_run_cleanly_via_cli,tests/effects.rs#effects_runner_stays_strictly_outside_verifier,tests/effects.rs#failure_checks_require_a_specific_error_and_cannot_recurse
+B29	B25	Bend:bend2/effs/file_open.c,Bend:bend2/effs/file_read.c	tests/effects.rs#b29_file_offset_read_preserves_position_raw_byte_paths_and_rejects_reuse_after_close,tests/effects.rs#examples_effects_all_run_cleanly_via_cli,tests/effects.rs#effects_runner_stays_strictly_outside_verifier,tests/effects.rs#failure_checks_require_a_specific_error_and_cannot_recurse,tests/effects.rs#byte_names_share_text_aliases_without_colliding_or_losing_bytes
 B30	B25	Bend:bend2/effs/tcp_accept.c,Bend:bend2/effs/tcp_recv.c	tests/effects.rs#b30_tcp_loopback_distinguishes_short_write_no_data_yet_and_closed_peer,tests/effects.rs#examples_effects_all_run_cleanly_via_cli,tests/effects.rs#effects_runner_stays_strictly_outside_verifier,tests/effects.rs#failure_checks_require_a_specific_error_and_cannot_recurse
 B31	B25	Bend:bend2/effs/udp_bind.c,Bend:bend2/effs/udp_recv_from.c	tests/effects.rs#b31_udp_loopback_preserves_sender_and_zero_length_datagram,tests/effects.rs#examples_effects_all_run_cleanly_via_cli,tests/effects.rs#effects_runner_stays_strictly_outside_verifier,tests/effects.rs#failure_checks_require_a_specific_error_and_cannot_recurse
 B32	B25	Bend:tests/gfx/,Bend:bend2/effs/window.c	tests/reference/handlers.sh,examples/frames.bean
@@ -262,7 +262,7 @@ T42	T41	tlapm:src/proof/p_gen.ml	tests/propositional.rs#circuit_replay_checks_ea
 T43	T42	tlapm:src/proof/	tests/simplification.rs#simplifying_a_nested_call_requires_the_local_equality,tests/cli.rs#proof_search_backtracks_replays_and_cannot_assume_a_missing_fact
 T44	T43,P05	tlapm:src/backend/,tlapm:library/	tests/cli.rs#saved_proofs_are_checked_without_helpers_against_the_current_declarations,tests/propositional.rs#circuit_replay_checks_each_bit_and_the_current_gate_definition
 T45	T31	tlaplus:toolbox/,tlaplus:general/icons/	tests/editor.mjs
-T46	T01	tlaplus:tlatools/org.lamport.tlatools/src/tla2sany/,tlaplus:tlatools/org.lamport.tlatools/src/tla2tex/,tlaplus:tlatools/org.lamport.tlatools/test/tla2sany/,tlaplus:general/docs/	tests/reference/operators.sh
+T46	T01	tlaplus:tlatools/org.lamport.tlatools/src/tla2sany/,tlaplus:tlatools/org.lamport.tlatools/src/tla2tex/,tlaplus:tlatools/org.lamport.tlatools/test/tla2sany/,tlaplus:general/docs/	tests/reference/operators.sh,tests/reference/typeset.sh
 T47	T04	tlapm:src/expr/e_deref.ml,tlaplus:tlatools/org.lamport.tlatools/src/tla2sany/semantic/LabelNode.java	tests/reference/operators.sh
 T48	T36,T31	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/tool/impl/Tool.java	tests/reference/compare_distributed.mjs,tests/choices.rs,tests/reference/compare_choices.mjs,examples/choices.bean
 T49	T35	tlaplus:tlatools/org.lamport.tlatools/src/tlc2/overrides/	tests/reference/operators.sh
