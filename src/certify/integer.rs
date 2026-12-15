@@ -216,9 +216,12 @@ impl Backend {
                     (_, Add) => format!("({left} + {right})"),
                     (_, Sub) => format!("({left} - {right})"),
                     (_, Mul) => format!("({left} * {right})"),
-                    (_, Div | Mod) => {
-                        return Err("proof export does not translate division or remainder".into())
-                    }
+                    // Bean truncates toward zero. The parser generates a separate
+                    // nonzero obligation for each potentially partial operation.
+                    (Self::Lean, Div) => format!("(Int.tdiv {left} {right})"),
+                    (Self::Lean, Mod) => format!("(Int.tmod {left} {right})"),
+                    (Self::Rocq, Div) => format!("(Z.quot {left} {right})"),
+                    (Self::Rocq, Mod) => format!("(Z.rem {left} {right})"),
                     (_, Eq) => format!("(decide ({left} = {right}))"),
                     (Self::Lean, Ne) => format!("(decide ({left} ≠ {right}))"),
                     (Self::Lean, Lt) => format!("(decide ({left} < {right}))"),
@@ -474,7 +477,9 @@ pub(super) fn compile(program: &Program, proofs: &[ProofTerm]) -> Result<Certifi
             } else {
                 ""
             };
-            lean.push_str(&format!("  all_goals {reduce}grind{hints}\n"));
+            // Composing two guarded state updates with recovery needs more
+            // generations of terms than Lean's default of eight.
+            lean.push_str(&format!("  all_goals {reduce}grind (gen := 12){hints}\n"));
         }
         laws.push(name);
     }

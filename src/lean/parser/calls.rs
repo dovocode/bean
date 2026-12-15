@@ -68,6 +68,24 @@ pub(super) fn specialize(ctx: &mut BuildCtx, index: usize, args: &[Type]) -> Res
     Ok(())
 }
 
+// Generated is_* and check_* accept arbitrary inputs, even if no function
+// in this program mentions the refinement.
+pub(super) fn check_validator(ctx: &mut BuildCtx, decl: &RefinementDecl) -> Result<(), String> {
+    let mut calls = Vec::new();
+    Scope::default().visit(ctx, &decl.pred, &mut calls)?;
+    let mut params = decl.index_params.clone();
+    params.push((decl.var_name.clone(), decl.base_ty));
+    generate(
+        &mut ctx.thm_names,
+        &mut ctx.theorems,
+        &decl.name,
+        &decl.type_params,
+        &params,
+        calls,
+    );
+    Ok(())
+}
+
 pub(super) fn check_function(ctx: &mut BuildCtx, index: usize) -> Result<(), String> {
     let f = &ctx.functions[index];
     if matches!(f.ret_ty, Type::OnceFn(_)) && !matches!(f.body, FuncBody::Expr(Expr::Lambda { .. })) {
@@ -80,6 +98,9 @@ pub(super) fn check_function(ctx: &mut BuildCtx, index: usize) -> Result<(), Str
     let mut calls = Vec::new();
     for input in &f.preconditions {
         scope.assume(ctx, &input.predicate, &mut calls)?;
+    }
+    if let Recursion::Measured(measure) = &f.recursion {
+        scope.visit(ctx, measure, &mut calls)?;
     }
     let folded;
     match &f.body {
@@ -1236,9 +1257,27 @@ impl<'a> Scope<'a> {
                     }
                 }
             }
-            Expr::BinOp(_, left, right) => {
+            Expr::BinOp(op, left, right) => {
                 self.visit(ctx, left, out)?;
                 self.visit(ctx, right, out)?;
+                // Equality can close by reflexivity without evaluating either side.
+                // Establish definedness before the expression reaches the prover.
+                if matches!(op, BinOp::Div | BinOp::Mod)
+                    && !matches!(right.as_ref(), Expr::Int(n) if *n != 0)
+                {
+                    let predicate = Expr::BinOp(
+                        BinOp::Ne,
+                        Box::new(self.local(right)),
+                        Box::new(Expr::Int(0)),
+                    );
+                    out.push(Obligation {
+                        callee: if *op == BinOp::Div { "division" } else { "remainder" }.into(),
+                        condition: "The divisor must be nonzero on this path.".into(),
+                        path: self.path.clone(),
+                        step_inputs: self.step_inputs.clone(),
+                        predicate,
+                    });
+                }
             }
             Expr::UnOp(_, arg) => self.visit(ctx, arg, out)?,
             Expr::Let { name, ty, value, body } => {

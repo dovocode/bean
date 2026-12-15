@@ -1,0 +1,20 @@
+program Signed division
+  fn quotient(amount: Int, parts: Int) -> Int
+    requires parts != 0
+    amount / parts
+
+  fn remainder(amount: Int, parts: Int) -> Int
+    requires parts != 0
+    amount % parts
+
+  law refund_per_person
+    then quotient(-7, 3) is -2
+
+  law refund_left
+    then remainder(-7, 3) is -1
+
+  law negative_divisor
+    then quotient(7, -3) is -2
+
+  law positive_left
+    then remainder(7, -3) is 1

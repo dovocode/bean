@@ -18,7 +18,9 @@ reject() {
 
 # Bean emits source. The optional cross-check audits every exported law.
 check_lean() {
-  lean -DwarningAsError=true "$1" > "$work/report" || { cat "$work/report" >&2; exit 1; }
+  lean -DwarningAsError=true "$1" > "$work/raw" || { cat "$work/raw" >&2; exit 1; }
+  # Lean wraps long axiom lists at commas. Keep every axiom in the audit.
+  awk '/,$/ {printf "%s", $0; next} {print}' "$work/raw" > "$work/report"
   local expected
   expected=$(grep -c '^#print axioms ' "$1")
   test "$expected" -eq "$(grep -Ec "does not depend on any axioms$|depends on axioms: \[(Classical.choice|propext|Quot.sound)(, (Classical.choice|propext|Quot.sound))*\]$" "$work/report")"
@@ -47,6 +49,14 @@ check_lean "$work/WholeNumbers.lean"
 "$bean" emit lean lib/base.bean > "$work/BeanBase.lean"
 test "$(grep -c '^#print axioms ' "$work/BeanBase.lean")" = 82
 check_lean "$work/BeanBase.lean"
+"$bean" emit lean examples/result_helpers.bean > "$work/ResultHelpers.lean"
+test "$(grep -c '^#print axioms ' "$work/ResultHelpers.lean")" = 99
+check_lean "$work/ResultHelpers.lean"
+"$bean" emit lean examples/signed_division.bean > "$work/SignedDivision.lean"
+test "$(grep -c '^#print axioms ' "$work/SignedDivision.lean")" = 10
+check_lean "$work/SignedDivision.lean"
+sed 's/Int.tdiv /Int.ediv /' "$work/SignedDivision.lean" > "$work/WrongDivision.lean"
+reject '`grind` failed' lean "$work/WrongDivision.lean"
 # Include new examples automatically. Replay the saved proofs with no helper on PATH.
 theories=0
 laws=0

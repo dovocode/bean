@@ -1162,14 +1162,16 @@ fn parse_refinement_decl(rest: &str, line_no: usize, ctx: &mut BuildCtx) -> Resu
 
     let idx = ctx.refinements.len();
     ctx.refinement_names.insert(rname.clone(), idx);
-    ctx.refinements.push(RefinementDecl {
+    let decl = RefinementDecl {
         name: rname.clone(),
         type_params,
         index_params,
         base_ty,
         var_name,
         pred,
-    });
+    };
+    calls::check_validator(ctx, &decl)?;
+    ctx.refinements.push(decl);
     Ok(())
 }
 
